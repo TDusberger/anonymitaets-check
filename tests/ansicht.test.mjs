@@ -1,0 +1,80 @@
+// Aussehen bei 375, 768 und 1280 px mit vielen Treffern: Überlauf, Kontrast, Zielgrößen, Kopf- und Fußzeile.
+// Bildschirmfotos liegen danach unter tests/.tmp/ansicht.
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { browserStarten, FIX, gruppe, kontrastMaengel, TMP } from "./hilfen.mjs";
+import { serverStarten } from "./vercel-server.mjs";
+
+export async function ausfuehren() {
+  const g = gruppe("Ansicht: 375, 768 und 1280 px, Kontrast");
+  const s = await serverStarten(), browser = await browserStarten(), ordner = join(TMP, "ansicht");
+  mkdirSync(ordner, { recursive: true });
+  try {
+    await Promise.all([375, 768, 1280].map(async (breite) => {
+      // Dunkles System: Die Seite muss trotzdem hell bleiben
+      const p = await browser.newPage({ viewport: { width: breite, height: breite === 375 ? 812 : 900 }, colorScheme: "dark" });
+      await p.goto(s.url);
+      await p.waitForSelector("html[data-bereit]", { state: "attached", timeout: 30_000 });
+      const pruefen = async (was) => {
+        const breiter = await p.evaluate(() => [...document.querySelectorAll("body *")].filter((e) => !e.closest(".vorschau__inhalt, .unsichtbar, .lizenztext, dialog") && e.checkVisibility() && e.getBoundingClientRect().right > innerWidth + 1).map((e) => e.className || e.tagName).slice(0, 5));
+        g.pruefe(`${breite} px, ${was}: kein seitlicher Überlauf`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth) && !breiter.length, breiter.join());
+        const k = await p.evaluate(kontrastMaengel);
+        g.pruefe(`${breite} px, ${was}: Kontrast AA`, k.maengel.length === 0 && k.anzahl > 10, `${k.anzahl} Texte, kleinster ${k.minimum.toFixed?.(2) ?? k.minimum}:1 ${JSON.stringify(k.maengel.slice(0, 3))}`);
+        await p.screenshot({ path: join(ordner, `${breite}-${was}.png`), fullPage: breite === 375 && was !== "viele" });
+      };
+      await pruefen("start");
+      g.pruefe(`${breite} px: heller Grund auch bei dunklem System`, await p.evaluate(() => getComputedStyle(document.body).backgroundColor) === "rgb(242, 243, 242)");
+      for (const [was, datei] of [["viele", "viele.docx"], ["voll", "vollstaendig.docx"], ["pdf", "brief.pdf"], ["ungeprueft", "bilder.pdf"], ["teile", "ungeprueft.docx"], ["bild", "foto.jpg"], ["fehler", "leer.txt"]]) {
+        await p.setInputFiles("#dateiwahl", join(FIX, datei));
+        await p.waitForFunction(() => document.getElementById("fortschritt").hidden, null, { timeout: 60_000 });
+        if (was === "pdf") await p.waitForSelector(".blatt canvas");
+        if (was === "viele") {
+          await p.locator(".sprung[aria-expanded]").first().click();
+          await p.locator(".haken input").nth(1).check();
+          const klein = await p.$$eval("main button, .haken", (l) => l.filter((e) => e.checkVisibility()).map((e) => [e.textContent.slice(0, 20), e.getBoundingClientRect()]).filter(([, r]) => r.width < 24 || r.height < 24).map(([t]) => t));
+          g.pruefe(`${breite} px: Bedienelemente mindestens 24 px`, klein.length === 0, klein.join());
+        }
+        if (was === "viele") {
+          await p.evaluate(() => { const r = document.getElementById("listenbereich").getBoundingClientRect(); scrollBy({ top: r.top + r.height / 2, behavior: "instant" }); });
+          await p.waitForTimeout(400);
+          await p.screenshot({ path: join(ordner, `${breite}-mitte.png`) });
+          const m = await p.locator(".mitlaufend").boundingBox(), h = breite === 375 ? 812 : 900;
+          g.pruefe(`${breite} px: Hinweis mitten in der Liste sichtbar, höchstens 60 px hoch`, m.y > h / 2 && m.y + m.height <= h + 1 && m.height <= 60, JSON.stringify(m));
+          await p.locator(".art .sprung").nth(60).focus();
+          const verdeckt = await p.evaluate(() => document.activeElement.getBoundingClientRect().bottom > document.querySelector(".mitlaufend").getBoundingClientRect().top + 1);
+          g.pruefe(`${breite} px: Hinweis verdeckt den Fokus nicht`, !verdeckt);
+          await p.evaluate(() => document.getElementById("ergebnis").scrollIntoView({ behavior: "instant" }));
+        }
+        if (was === "voll" || was === "pdf") {
+          await p.locator(".wert button.sprung:not([aria-expanded])").first().click();
+          await p.waitForSelector(".aktiv");
+          const r = await p.locator(".aktiv").first().boundingBox();
+          g.pruefe(`${breite} px, ${was}: Klick zeigt die Stelle im Fenster`, !!r && r.y > 0 && r.y + r.height <= (breite === 375 ? 812 : 900), JSON.stringify(r));
+        }
+        await pruefen(was);
+      }
+      if (breite < 900) {
+        await p.setInputFiles("#dateiwahl", join(FIX, "brief.txt"));
+        await p.waitForSelector("#ergebnis:not([hidden])");
+        await p.locator(".wert button.sprung:not([aria-expanded])").first().click();
+        await p.click("#zurListe");
+        g.pruefe(`${breite} px: „Zur Liste“ führt zurück`, await p.evaluate(() => { const r = document.getElementById("listenbereich").getBoundingClientRect(); return document.activeElement.id === "listenTitel" && r.top >= 0 && r.top < 200; }));
+      }
+      if (breite === 1280) {
+        g.pruefe("Kopfleiste und Menü-Schalter", await p.isVisible(".dk-kopf .dk-marke"));
+        await p.click("#lizenzen > summary");
+        await p.waitForTimeout(500);
+        const f = await p.textContent(".fuss");
+        g.pruefe("Fußzeile: Lizenzen, Quellcode, Impressum, Datenschutz", ["pdf.js", "fflate", "Inter", "Outfit", "Quellcode (MIT)", "Impressum", "Datenschutz"].every((x) => f.includes(x)));
+        await pruefen("lizenzen");
+      }
+      await p.close();
+    }));
+  } catch (e) {
+    g.pruefe(`Ablauf abgebrochen: ${e.message.split("\n")[0]}`, false, e.stack);
+  } finally {
+    await browser.close();
+    await s.schliessen();
+  }
+  return g;
+}

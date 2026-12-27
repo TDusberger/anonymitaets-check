@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Anonymitäts-Check – Dateien auf Personendaten prüfen</title>
+    <meta name="description" content="Text, PDF, Word und Fotos auf Hinweise auf personenbezogene Daten prüfen – vollständig im Browser, ohne Hochladen." />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#f2f3f2" />
+    <link rel="preload" href="/src/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/src/fonts/outfit-latin-300-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.ico" sizes="16x16 32x32" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  </head>
+  <body>
+    <a class="springen" href="#haupt">Zum Inhalt springen</a>
+    {{kopfleiste}}
+    <main id="haupt" tabindex="-1">
+      <div class="kopf">
+        <h1>Anonymitäts-Check</h1>
+        <p class="untertitel">Prüfen Sie eine Datei auf Hinweise auf personenbezogene Daten, bevor Sie sie weitergeben. Die Datei wird nicht verändert und verlässt dieses Gerät nicht.</p>
+      </div>
+
+      <section id="ablage" class="ablage" aria-label="Datei auswählen">
+        <p class="ablage__text"><strong>Datei hierher ziehen</strong> oder</p>
+        <label class="knopf primaer" id="dateiLabel">Datei auswählen<input id="dateiwahl" class="unsichtbar" type="file" accept=".txt,.csv,.md,.pdf,.docx,.jpg,.jpeg,.png,.heic,.heif" aria-describedby="formate" /></label>
+        <p id="formate" class="formate">Text (.txt, .csv, .md), PDF, Word (.docx) und Bilder (.jpg, .png, .heic – nur Metadaten), bis 100 MB</p>
+      </section>
+
+      <aside class="grenzen" aria-label="Was die Prüfung kann und was nicht">
+        <p><strong>Automatische Prüfung: Hinweise, keine Garantie.</strong> Sie kann Angaben übersehen und harmlose Stellen melden. Zusammenhänge erkennt sie nicht, etwa wer mit „der Patient aus Zimmer 3“ gemeint ist. Bitte lesen Sie die Datei immer selbst durch.</p>
+      </aside>
+
+      <div id="fortschritt" class="fortschritt" hidden>
+        <p id="fortschrittText" role="status"></p>
+        <progress id="balken" max="1" aria-labelledby="fortschrittText"></progress>
+        <button id="abbrechen" class="knopf klein" type="button">Abbrechen</button>
+      </div>
+      <p id="fehler" class="fehler" role="alert" hidden></p>
+
+      <section id="ergebnis" class="ergebnis" aria-labelledby="summe" hidden>
+        <p id="dateiname" class="dateiname"></p>
+        <h2 id="summe" tabindex="-1"></h2>
+        <p id="summeZusatz"></p>
+        <p id="summeLuecken" class="luecken"></p>
+        <ul id="hinweise" class="hinweise" aria-label="Hinweise zur Datei"></ul>
+
+        <div class="spalten">
+          <section id="listenbereich" class="listenbereich" aria-labelledby="listenTitel">
+            <h2 id="listenTitel" class="spaltentitel" tabindex="-1">Gefundene Hinweise</h2>
+            <div id="filterbereich" role="group" aria-labelledby="filterTitel">
+              <p id="filterTitel" class="filtertitel">Nach Art filtern</p>
+              <div id="filter" class="filter"></div>
+            </div>
+            <p id="stand" class="stand" role="status"></p>
+            <div id="liste" class="liste"></div>
+            <div class="export">
+              <h3>Liste speichern</h3>
+              <p>{{listeVertraulich}} Gespeichert werden immer alle Hinweise, abgehakte sind gekennzeichnet.</p>
+              <button id="exportCsv" class="knopf" type="button">Als CSV speichern</button>
+              <button id="exportText" class="knopf" type="button">Als Text speichern</button>
+            </div>
+            <p class="mitlaufend">Automatische Prüfung: Sie kann Angaben übersehen.</p>
+          </section>
+
+          <section id="vorschau" class="vorschau" aria-labelledby="vorschauTitel">
+            <div class="vorschau__kopf">
+              <h2 id="vorschauTitel" class="spaltentitel">Vorschau</h2>
+              <div id="blaettern" class="blaettern" hidden>
+                <button id="blattZurueck" class="knopf klein" type="button" aria-label="Zurück blättern">‹</button>
+                <span id="blattStand" role="status"></span>
+                <button id="blattWeiter" class="knopf klein" type="button" aria-label="Weiter blättern">›</button>
+              </div>
+              <button id="zurListe" class="knopf klein zur-liste" type="button">Zur Liste</button>
+            </div>
+            <div id="vorschauInhalt" class="vorschau__inhalt" tabindex="0" role="region" aria-label="Inhalt der Datei"></div>
+          </section>
+        </div>
+      </section>
+      <noscript><p class="fehler">Für die Prüfung im Browser wird JavaScript gebraucht.</p></noscript>
+    </main>
+
+    <footer class="fuss">
+      <div class="fuss__innen">
+        <div class="fuss__links">
+          <p class="fuss__text">Verarbeitung lokal im Browser – keine Übertragung, kein Tracking.</p>
+          <div class="fuss__offen">
+            <details id="lizenzen" class="lizenzen">
+              <summary>Lizenzen</summary>
+              <ul class="lizenzliste">
+                <li><p><b>pdf.js</b> (pdfjs-dist {{pdfjsVersion}}), © Mozilla Foundation, <b>Apache License 2.0</b>. pdf.js liefert keine NOTICE-Datei mit; der Lizenztext folgt vollständig.</p><pre class="lizenztext" tabindex="0">{{lizenzPdfjs}}</pre></li>
+                <li><p><b>fflate</b> ({{fflateVersion}}) – MIT-Lizenz</p><pre class="lizenztext" tabindex="0">{{lizenzFflate}}</pre></li>
+                <li><p><b>Inter</b> (Schrift, lokal mitgeliefert) – SIL Open Font License 1.1</p><pre class="lizenztext" tabindex="0">{{lizenzInter}}</pre></li>
+                <li><p><b>Outfit</b> (Schrift der Überschriften, lokal mitgeliefert) – SIL Open Font License 1.1</p><pre class="lizenztext" tabindex="0">{{lizenzOutfit}}</pre></li>
+              </ul>
+            </details>
+            <a class="fuss__quellcode" href="{{quellcode}}" rel="noopener">Quellcode (MIT)</a>
+          </div>
+        </div>
+        <div class="fuss__rechts">
+          <p class="fuss__copy">© {{jahr}} Thorsten Dusberger</p>
+          <nav class="fuss__nav" aria-label="Rechtliches">
+            <a href="https://www.dusberger.com/impressum/" target="_blank" rel="noopener">Impressum</a>
+            <a href="https://www.dusberger.com/datenschutz/" target="_blank" rel="noopener">Datenschutz</a>
+          </nav>
+        </div>
+      </div>
+    </footer>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

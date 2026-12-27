@@ -1,0 +1,30 @@
+{
+  "name": "anonymitaets-check",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Dateien lokal im Browser auf Hinweise auf personenbezogene Daten prüfen – Web-Werkzeug für https://check.dusberger.com/",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build && node scripts/check-build.mjs",
+    "check": "node scripts/check-build.mjs",
+    "testdateien": "node tests/testdateien.mjs",
+    "pretest": "npm run build",
+    "test": "node tests/alle.mjs"
+  },
+  "devDependencies": {
+    "@vercel/routing-utils": "^6.6.1",
+    "playwright-core": "^1.65.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8"
+  },
+  "dependencies": {
+    "fflate": "^0.8.3",
+    "pdfjs-dist": "6.5.438",
+    "personendaten-erkennung": "github:TDusberger/personendaten-erkennung#v1.2.0"
+  },
+  "engines": {
+    "node": "24.x"
+  }
+}
