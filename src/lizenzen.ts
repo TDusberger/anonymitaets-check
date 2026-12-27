@@ -9,7 +9,6 @@ const verweis = (adresse: string, text: string) => {
   a.textContent = text;
   a.target = "_blank";
   a.rel = "noopener noreferrer";
-  a.style.color = "var(--flaeche-2)"; // heller Text auf dem schieferblauen Band
   return a;
 };
 const eintrag = (name: string, ...teile: (string | Node)[]) => {

@@ -44,7 +44,7 @@ Alle Testdateien erzeugt ein Skript, ihre Inhalte sind erfunden.
 - [src/main.ts](src/main.ts): Ablauf der Seite. [src/liste.ts](src/liste.ts) und [src/vorschau.ts](src/vorschau.ts) zeigen das Ergebnis.
 - [src/worker.ts](src/worker.ts): liest Text, Word und Bilder und sucht Personendaten, getrennt von der Oberfläche. PDFs liest pdf.js mit seinem eigenen Worker.
 - [src/format/](src/format/) und [src/metadaten/](src/metadaten/): je Format das Lesen von Text und Metadaten.
-- [src/gemeinsam/kopf/](src/gemeinsam/kopf/): gemeinsame Kopfleiste, eine Kopie. Nicht hier ändern; die Prüfsumme wird bei jedem Build geprüft.
+- [src/gemeinsam/kopf/](src/gemeinsam/kopf/): gemeinsame Kopfleiste, Seitenrahmen und Fußzeile (fussHtml), eine Kopie. Nicht hier ändern; die Prüfsumme wird bei jedem Build geprüft.
 - [vercel.json](vercel.json): Sicherheits-Header. Die Content Security Policy verbietet mit `connect-src 'none'` jede Verbindung aus dem Code.
 
 ## Datenschutz und Impressum

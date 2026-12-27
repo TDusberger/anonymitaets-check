@@ -1,8 +1,8 @@
 import { defineConfig, type Plugin } from "vite";
 import { copyFileSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { kopfHtml } from "./src/gemeinsam/kopf/kopf.ts";
-import { LISTE_VERTRAULICH, QUELLCODE } from "./src/texte.ts";
+import { fussHtml, kopfHtml } from "./src/gemeinsam/kopf/kopf.ts";
+import { LISTE_VERTRAULICH } from "./src/texte.ts";
 
 const WURZEL = import.meta.dirname;
 const lies = (p: string) => readFileSync(resolve(WURZEL, p), "utf8").trim();
@@ -31,10 +31,8 @@ export default defineConfig({
 function texteEinsetzen(): Plugin {
   const maskieren = (s: string) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!);
   const werte: Record<string, string> = {
-    kopfleiste: kopfHtml({ sprache: "de", aktuell: "anonym" }),
+    kopfleiste: kopfHtml({ sprache: "de", aktuell: "anonymitaets-check" }),
     listeVertraulich: LISTE_VERTRAULICH,
-    quellcode: QUELLCODE,
-    jahr: String(new Date().getFullYear()),
     pdfjsVersion: version("pdfjs-dist"),
     fflateVersion: version("fflate"),
     lizenzPdfjs: maskieren(lies("node_modules/pdfjs-dist/LICENSE")),
@@ -42,16 +40,14 @@ function texteEinsetzen(): Plugin {
     lizenzInter: maskieren(lies("src/fonts/OFL-Inter.txt")),
     lizenzOutfit: maskieren(lies("src/fonts/OFL-Outfit.txt")),
   };
-  return {
-    name: "seitentexte",
-    transformIndexHtml: {
-      order: "pre",
-      handler: (s) => s.replace(/\{\{(\w+)\}\}/g, (m, k: string) => {
-        if (k in werte) return werte[k];
-        throw new Error(`Unbekannter Platzhalter ${m} in index.html`);
-      }),
-    },
-  };
+  const ersetzen = (s: string): string => s.replace(/\{\{(\w+)\}\}/g, (m, k: string) => {
+    if (k in werte) return werte[k];
+    throw new Error(`Unbekannter Platzhalter ${m} in index.html`);
+  });
+  // Gemeinsame Fußzeile aus dem Kopf-Modul; „Lizenzen“ mit der Liste aus src/lizenzliste.html (src/lizenzen.ts ergänzt
+  // beim Aufklappen die Wortlisten)
+  werte.fuss = fussHtml({ aktuell: "anonymitaets-check", lizenzen: ersetzen(lies("src/lizenzliste.html")) });
+  return { name: "seitentexte", transformIndexHtml: { order: "pre", handler: ersetzen } };
 }
 
 /** Vites Vorladehelfer wird nicht gebraucht (modulePreload: false, kein nachgeladener Teil bringt CSS mit); wie pdf-zu-bild. */

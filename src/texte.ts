@@ -2,7 +2,7 @@
 import type { ErsetzTyp } from "personendaten-erkennung";
 import { hatText, type Art, type Luecke, type Pruefung, type Sorte } from "./modell.ts";
 
-/** Adresse des Repositories. Der Eintrag „anonym“ in apps.ts (Kopf-Modul) hat noch keins; sobald es dort steht, kann quellcodeLinkHtml() übernehmen. */
+/** Adresse des Repositories (gleich dem Feld „quellcode“ in apps.ts des Kopf-Moduls); erlaubter externer Link in scripts/check-build.mjs. */
 export const QUELLCODE = "https://github.com/TDusberger/anonymitaets-check";
 
 /** Anzeigenamen der Typen aus personendaten-erkennung. Bringt das Paket einen neuen Typ, scheitert tsc hier. Reihenfolge = Anzeige. */

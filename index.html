@@ -13,13 +13,13 @@
     <link rel="icon" href="/favicon.ico" sizes="16x16 32x32" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   </head>
-  <body>
+  <body class="dk-seite">
     <a class="springen" href="#haupt">Zum Inhalt springen</a>
     {{kopfleiste}}
-    <main id="haupt" tabindex="-1">
-      <div class="kopf">
-        <h1>Anonymitäts-Check</h1>
-        <p class="untertitel">Prüfen Sie eine Datei auf Hinweise auf personenbezogene Daten, bevor Sie sie weitergeben. Die Datei wird nicht verändert und verlässt dieses Gerät nicht.</p>
+    <main id="haupt" class="dk-inhalt dk-haupt" tabindex="-1">
+      <div class="dk-seitenkopf">
+        <h1 class="dk-seitentitel">Anonymitäts-Check</h1>
+        <p class="dk-unterzeile">Prüfen Sie eine Datei auf Hinweise auf personenbezogene Daten, bevor Sie sie weitergeben. Die Datei wird nicht verändert und verlässt dieses Gerät nicht.</p>
       </div>
 
       <section id="ablage" class="ablage" aria-label="Datei auswählen">
@@ -81,32 +81,7 @@
       <noscript><p class="fehler">Für die Prüfung im Browser wird JavaScript gebraucht.</p></noscript>
     </main>
 
-    <footer class="fuss">
-      <div class="fuss__innen">
-        <div class="fuss__links">
-          <p class="fuss__text">Verarbeitung lokal im Browser – keine Übertragung, kein Tracking.</p>
-          <div class="fuss__offen">
-            <details id="lizenzen" class="lizenzen">
-              <summary>Lizenzen</summary>
-              <ul class="lizenzliste">
-                <li><p><b>pdf.js</b> (pdfjs-dist {{pdfjsVersion}}), © Mozilla Foundation, <b>Apache License 2.0</b>. pdf.js liefert keine NOTICE-Datei mit; der Lizenztext folgt vollständig.</p><pre class="lizenztext" tabindex="0">{{lizenzPdfjs}}</pre></li>
-                <li><p><b>fflate</b> ({{fflateVersion}}) – MIT-Lizenz</p><pre class="lizenztext" tabindex="0">{{lizenzFflate}}</pre></li>
-                <li><p><b>Inter</b> (Schrift, lokal mitgeliefert) – SIL Open Font License 1.1</p><pre class="lizenztext" tabindex="0">{{lizenzInter}}</pre></li>
-                <li><p><b>Outfit</b> (Schrift der Überschriften, lokal mitgeliefert) – SIL Open Font License 1.1</p><pre class="lizenztext" tabindex="0">{{lizenzOutfit}}</pre></li>
-              </ul>
-            </details>
-            <a class="fuss__quellcode" href="{{quellcode}}" rel="noopener">Quellcode (MIT)</a>
-          </div>
-        </div>
-        <div class="fuss__rechts">
-          <p class="fuss__copy">© {{jahr}} Thorsten Dusberger</p>
-          <nav class="fuss__nav" aria-label="Rechtliches">
-            <a href="https://www.dusberger.com/impressum/" target="_blank" rel="noopener">Impressum</a>
-            <a href="https://www.dusberger.com/datenschutz/" target="_blank" rel="noopener">Datenschutz</a>
-          </nav>
-        </div>
-      </div>
-    </footer>
+    {{fuss}}
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

@@ -23,6 +23,21 @@ export async function ausfuehren() {
         await p.screenshot({ path: join(ordner, `${breite}-${was}.png`), fullPage: breite === 375 && was !== "viele" });
       };
       await pruefen("start");
+      // Gemeinsamer Seitenrahmen und Fußzeile aus dem Kopf-Modul (Auftrag 13/14 dusberger-com)
+      const r = await p.evaluate(() => {
+        const f = document.querySelectorAll("footer"), fuss = document.querySelector("footer.dk-fuss"), fr = fuss?.getBoundingClientRect();
+        const h1 = document.querySelector("main h1.dk-seitentitel")?.getBoundingClientRect(), m = document.querySelector("main.dk-inhalt").getBoundingClientRect();
+        const links = [...(fuss?.querySelectorAll(".dk-fuss__link") ?? [])].map((a) => a.textContent.trim());
+        return { anzahl: f.length, fussUnten: fr && Math.round(fr.bottom + scrollY), fussHoehe: fr && Math.round(fr.height), seite: document.documentElement.scrollHeight, vh: innerHeight,
+          main: Math.round(m.width), h1: h1 && [Math.round(h1.left), Math.round(h1.top)], titel: h1 && getComputedStyle(document.querySelector("main h1")).fontSize, links,
+          quellcode: fuss?.querySelector("a[href='https://github.com/TDusberger/anonymitaets-check']")?.textContent };
+      });
+      g.pruefe(`${breite} px: genau eine Fußzeile, die gemeinsame (dk-fuss), Links Impressum, Datenschutz, Quellcode (MIT), Lizenzen`,
+        r.anzahl === 1 && r.quellcode === "Quellcode (MIT)" && r.links.join("|") === "Impressum|Datenschutz|Quellcode (MIT)|Lizenzen", JSON.stringify(r.links));
+      g.pruefe(`${breite} px: Fußzeile unten am Fenster bzw. am Seitenende (nicht fixiert)`, Math.abs(r.fussUnten - Math.max(r.vh, r.seite)) <= 1, JSON.stringify(r));
+      if (breite === 1280) g.pruefe("1280 px: Inhaltsbreite 960 px, Titel 40 px an derselben Stelle wie in den anderen Werkzeugen (184/100), Fußzeile höchstens 60 px",
+        r.main === 960 && r.titel === "40px" && r.h1?.[0] === 184 && r.h1?.[1] === 100 && r.fussHoehe <= 60, JSON.stringify(r));
+      if (breite === 375) g.pruefe("375 px: Seitenrand 16 px", r.h1?.[0] === 16, JSON.stringify(r.h1));
       g.pruefe(`${breite} px: heller Grund auch bei dunklem System`, await p.evaluate(() => getComputedStyle(document.body).backgroundColor) === "rgb(242, 243, 242)");
       for (const [was, datei] of [["viele", "viele.docx"], ["voll", "vollstaendig.docx"], ["pdf", "brief.pdf"], ["ungeprueft", "bilder.pdf"], ["teile", "ungeprueft.docx"], ["bild", "foto.jpg"], ["fehler", "leer.txt"]]) {
         await p.setInputFiles("#dateiwahl", join(FIX, datei));
@@ -64,8 +79,9 @@ export async function ausfuehren() {
         g.pruefe("Kopfleiste und Menü-Schalter", await p.isVisible(".dk-kopf .dk-marke"));
         await p.click("#lizenzen > summary");
         await p.waitForTimeout(500);
-        const f = await p.textContent(".fuss");
-        g.pruefe("Fußzeile: Lizenzen, Quellcode, Impressum, Datenschutz", ["pdf.js", "fflate", "Inter", "Outfit", "Quellcode (MIT)", "Impressum", "Datenschutz"].every((x) => f.includes(x)));
+        const f = await p.textContent(".dk-fuss");
+        g.pruefe("Fußzeile: Lizenzen (mit Wortlisten aus personendaten-erkennung), Quellcode, Impressum, Datenschutz",
+          ["pdf.js", "fflate", "Inter", "Outfit", "personendaten-erkennung", "Quellcode (MIT)", "Impressum", "Datenschutz"].every((x) => f.includes(x)));
         await pruefen("lizenzen");
       }
       await p.close();

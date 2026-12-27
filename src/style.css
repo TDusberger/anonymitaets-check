@@ -27,16 +27,12 @@
   --fokus: #1f3a5f;
   --schrift: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --schrift-titel: "Outfit", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-  --breite: 1400px;
-  --rand: clamp(16px, 3vw, 24px);
-  --dk-breite: var(--breite);
-  --dk-rand: var(--rand);
   color-scheme: light;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-body { margin: 0; min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; background: var(--grund); color: var(--text); font: 400 1rem/1.6 var(--schrift); }
+body { background: var(--grund); color: var(--text); font: 400 1rem/1.6 var(--schrift); }
 [hidden] { display: none !important; }
 a { color: var(--blau); text-underline-offset: 0.2em; }
 :focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; border-radius: 4px; }
@@ -45,12 +41,8 @@ a { color: var(--blau); text-underline-offset: 0.2em; }
 .springen:focus { top: 8px; }
 .unsichtbar { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 
-main { flex: 1 0 auto; width: 100%; max-width: var(--breite); margin: 0 auto; padding: 0 var(--rand) 40px; }
 main:focus, h2:focus { outline: none; }
 h1, h2, h3 { margin: 0; font-family: var(--schrift-titel); line-height: 1.2; color: var(--blau); }
-h1 { font-weight: 300; font-size: clamp(1.9rem, 1.4rem + 2vw, 2.75rem); letter-spacing: -0.02em; }
-.kopf { padding: 28px 0 24px; }
-.untertitel { margin: 10px 0 0; max-width: 46rem; color: var(--text-2); }
 
 /* ---------- Knöpfe ---------- */
 .knopf { position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 20px; border: 1px solid var(--feldrand); border-radius: 999px; background: var(--weiss); color: var(--blau); font: 500 0.94rem/1.2 var(--schrift); cursor: pointer; }
@@ -179,19 +171,4 @@ mark { background: var(--treffer); color: var(--text); border-radius: 3px; paddi
   .haken { padding: 0 10px 0 2px; font-size: 0.76rem; gap: 6px; }
 }
 
-/* ---------- Fußzeile (wie pdf-zu-bild) ---------- */
-.fuss { background: var(--blau); color: var(--weiss); font-size: 15px; --fokus: var(--weiss); }
-.fuss__innen { max-width: var(--breite); margin: 0 auto; padding: 14px var(--rand); display: flex; align-items: flex-start; justify-content: space-between; gap: 0 24px; }
-.fuss__links { flex: 1 1 auto; min-width: 0; }
-.fuss__text, .fuss__copy { margin: 0; min-height: 44px; display: flex; align-items: center; }
-.fuss__offen { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 20px; }
-.fuss__rechts { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; }
-.fuss__nav { display: flex; flex-wrap: wrap; gap: 0 20px; }
-.fuss a, .lizenzen > summary { color: var(--flaeche-2); text-decoration: underline; text-underline-offset: 0.18em; }
-.fuss a:hover, .lizenzen > summary:hover { color: var(--weiss); }
-.fuss__nav a, .fuss__quellcode, .lizenzen > summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; }
-.lizenzen[open] { flex-basis: 100%; }
-.lizenzen p { max-width: 70ch; margin: 0 0 6px; }
-.lizenzliste { margin: 4px 0 12px; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; }
-.lizenztext { max-height: 260px; overflow: auto; white-space: pre-wrap; font-size: 0.75rem; background: var(--weiss); color: var(--text); border-radius: 6px; padding: 8px 10px; }
-@media (max-width: 640px) { .fuss__innen { flex-direction: column; } }
+/* Fußzeile und Seitenrahmen (Breite, Ränder, Titel) kommen aus dem Kopf-Modul (kopf.css, dk-fuss / dk-seite). */
