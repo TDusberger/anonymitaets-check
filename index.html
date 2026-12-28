@@ -22,11 +22,20 @@
         <p class="dk-unterzeile">Prüfen Sie eine Datei auf Hinweise auf personenbezogene Daten, bevor Sie sie weitergeben. Die Datei wird nicht verändert und verlässt dieses Gerät nicht.</p>
       </div>
 
+      <!-- Ablage wie bei metadaten/pdf-zu-bild; nach der Wahl einer Datei eine flache Zeile mit Dateiname (ablage--kompakt) -->
       <section id="ablage" class="ablage" aria-label="Datei auswählen">
-        <p class="ablage__text"><strong>Datei hierher ziehen</strong> oder</p>
+        <span class="ablage__icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 15V4"/><path d="m7 9 5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></span>
+        <div class="ablage__text">
+          <p class="ablage__titel">Datei hierher ziehen oder auswählen</p>
+          <p id="dateiinfo" class="dateiinfo"></p>
+        </div>
         <label class="knopf primaer" id="dateiLabel">Datei auswählen<input id="dateiwahl" class="unsichtbar" type="file" accept=".txt,.csv,.md,.pdf,.docx,.jpg,.jpeg,.png,.heic,.heif" aria-describedby="formate" /></label>
-        <p id="formate" class="formate">Text (.txt, .csv, .md), PDF, Word (.docx) und Bilder (.jpg, .png, .heic – nur Metadaten), bis 100 MB</p>
+        <p id="formate" class="ablage__klein">Text (.txt, .csv, .md), PDF, Word (.docx) und Bilder (.jpg, .png, .heic – nur Metadaten), bis 100 MB</p>
       </section>
+      <ul class="formate" aria-label="Unterstützte Formate">
+        <li class="etikett">Text</li><li class="etikett">PDF</li><li class="etikett">Word</li><li class="etikett">Bilder</li>
+      </ul>
+      <p class="lokal"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 5 6v5c0 4.5 3 8.3 7 9.5 4-1.2 7-5 7-9.5V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></svg><span>Ihre Dateien verlassen den Rechner nicht.</span></p>
 
       <aside class="grenzen" aria-label="Was die Prüfung kann und was nicht">
         <p><strong>Automatische Prüfung: Hinweise, keine Garantie.</strong> Sie kann Angaben übersehen und harmlose Stellen melden. Zusammenhänge erkennt sie nicht, etwa wer mit „der Patient aus Zimmer 3“ gemeint ist. Bitte lesen Sie die Datei immer selbst durch.</p>

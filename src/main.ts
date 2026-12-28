@@ -60,7 +60,10 @@ addEventListener("drop", (e) => {
   const dateien = e.dataTransfer!.files;
   if (dateien.length > 1) { schliessen(); fehler("Bitte immer nur eine Datei auf einmal prüfen."); } else if (dateien[0]) void pruefen(dateien[0]);
 });
-hole("abbrechen").addEventListener("click", () => { schliessen(); dateiwahl.focus(); });
+hole("abbrechen").addEventListener("click", () => { schliessen(); ablageGross(); dateiwahl.focus(); });
+// Klick irgendwo ins Feld öffnet die Dateiauswahl wie bei pdf-zu-bild (der Knopf ist ein <label> und öffnet sie selbst)
+ablage.addEventListener("click", (e) => { if (!(e.target as Element).closest("label")) dateiwahl.click(); });
+function ablageGross(): void { ablage.classList.remove("ablage--kompakt"); hole("dateiinfo").textContent = ""; }
 
 function schliessen(): void {
   if (sitzung) beauftragen({ art: "abbrechen", nr: ++zaehler });
@@ -93,6 +96,8 @@ async function pruefen(datei: File): Promise<void> {
   const nr = ++zaehler;
   const s: Sitzung = (sitzung = { nr, datei, format: "text", pdf: null, datum: new Date() });
   const gilt = () => sitzung === s;
+  ablage.classList.add("ablage--kompakt");
+  hole("dateiinfo").textContent = datei.name;
   fortschritt(`„${datei.name}“ wird gelesen …`);
   try {
     if (datei.size > GROESSE_MAX) throw new Lesefehler("Die Datei ist größer als 100 MB und kann im Browser nicht geprüft werden.");

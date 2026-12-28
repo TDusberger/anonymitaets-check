@@ -86,6 +86,32 @@ export async function ausfuehren() {
       }
       await p.close();
     }));
+    // Auftrag 15 (dusberger-com): Ablage wie metadaten/pdf-zu-bild, nach der Wahl flach; Fußzeile bei Full HD sichtbar
+    for (const [breite, hoehe] of [[1920, 940], [1280, 800]]) {
+      const p = await browser.newPage({ viewport: { width: breite, height: hoehe } });
+      await p.goto(s.url);
+      await p.evaluate(() => document.fonts.ready);
+      const a = await p.evaluate(() => {
+        const ab = document.getElementById("ablage"), cs = getComputedStyle(ab), r = ab.getBoundingClientRect();
+        return { fussUnten: Math.round(document.querySelector("footer.dk-fuss").getBoundingClientRect().bottom + scrollY), vh: innerHeight,
+          rahmen: `${cs.borderTopWidth} ${cs.borderTopStyle}`, hoehe: Math.round(r.height), breite: Math.round(r.width), inhalt: Math.round(document.querySelector("main .dk-seitenkopf").getBoundingClientRect().width),
+          symbol: !!ab.querySelector(".ablage__icon svg"), titel: ab.querySelector(".ablage__titel")?.textContent, knopf: document.getElementById("dateiLabel").textContent.trim(),
+          chips: [...document.querySelectorAll(".formate .etikett")].map((e) => e.textContent), lokal: document.querySelector(".lokal")?.textContent.trim() };
+      });
+      g.pruefe(`${breite} × ${hoehe}: Fußzeile der Startansicht ohne Scrollen vollständig sichtbar`, a.fussUnten <= a.vh, JSON.stringify(a));
+      if (breite === 1920) {
+        g.pruefe("Ablage wie metadaten/pdf-zu-bild: gestrichelter Rahmen, Symbol, „Datei hierher ziehen oder auswählen“, Knopf, Formate-Chips, „Ihre Dateien verlassen den Rechner nicht.“",
+          a.rahmen === "2px dashed" && a.symbol && a.titel === "Datei hierher ziehen oder auswählen" && a.knopf === "Datei auswählen" && a.chips.join() === "Text,PDF,Word,Bilder"
+          && a.lokal === "Ihre Dateien verlassen den Rechner nicht." && a.breite === a.inhalt && a.hoehe >= 200, JSON.stringify(a));
+        await p.waitForSelector("html[data-bereit]", { state: "attached", timeout: 30_000 });
+        await p.setInputFiles("#dateiwahl", join(FIX, "brief.txt"));
+        await p.waitForSelector("#ergebnis:not([hidden])");
+        const k = await p.evaluate(() => ({ hoehe: Math.round(document.getElementById("ablage").getBoundingClientRect().height), info: document.getElementById("dateiinfo").textContent,
+          weg: [".formate", ".lokal", "#formate"].every((x) => !document.querySelector(x).checkVisibility()) }));
+        g.pruefe("Nach der Wahl: Ablage als schmale Zeile mit Dateiname, Chips und Hinweis ausgeblendet", k.hoehe <= 90 && k.info === "brief.txt" && k.weg, JSON.stringify(k));
+      }
+      await p.close();
+    }
   } catch (e) {
     g.pruefe(`Ablauf abgebrochen: ${e.message.split("\n")[0]}`, false, e.stack);
   } finally {
