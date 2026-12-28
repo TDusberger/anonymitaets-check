@@ -55,5 +55,22 @@ Weiterhin nicht getestet: von Microsoft Word selbst gespeicherte Dateien, echte 
 ## Offene Punkte
 
 1. **Leere Zellen in PDF-Tabellen** (eigener Auftrag). Sind mehrere Zellen gefüllt und eine leer, verrutschen die Spalten. Die Werte erscheinen dann mit falscher Art und trotzdem als „sicher“, zum Beispiel eine Fallnummer als Zimmer.
-2. **Falsche Fehlermeldung beim Wechsel zwischen PDFs.** Wer nach einer PDF die nächste wählt, bekommt manchmal „Die Datei konnte nicht gelesen werden. Vielleicht ist sie beschädigt.“ Der vorige Bericht hielt das ab 400 ms Abstand für ausgeschlossen. Das stimmt nicht: Es trat jetzt bei 2 von 18 PDFs mit 600 ms Abstand auf. Ursache ist weiterhin, dass `schliessen()` in `src/main.ts` das Schließen der vorigen PDF nicht abwartet. Der Fehler ist älter als dieser Auftrag und nicht behoben. Auch die Tests können dadurch vereinzelt scheitern.
+2. **Falsche Fehlermeldung beim Wechsel zwischen PDFs.** *(Behoben, siehe Nachtrag am Ende.)* Wer nach einer PDF die nächste wählt, bekommt manchmal „Die Datei konnte nicht gelesen werden. Vielleicht ist sie beschädigt.“ Der vorige Bericht hielt das ab 400 ms Abstand für ausgeschlossen. Das stimmt nicht: Es trat jetzt bei 2 von 18 PDFs mit 600 ms Abstand auf. Ursache ist weiterhin, dass `schliessen()` in `src/main.ts` das Schließen der vorigen PDF nicht abwartet. Der Fehler ist älter als dieser Auftrag und nicht behoben. Auch die Tests können dadurch vereinzelt scheitern.
 3. **`npm audit`** meldet zwei Einträge („high“) im Testwerkzeug, das nicht ausgeliefert wird.
+
+## Nachtrag: Wechsel zwischen PDFs (28.12.2026)
+
+Der offene Punkt 2 ist behoben. 327 von 327 Prüfungen bestanden, nichts ist committet.
+
+**Ursache.** Alle PDFs teilen sich einen pdf.js-Worker. Die nächste PDF wurde geöffnet, während die vorige noch geschlossen wurde. pdf.js lehnt das ab. Beim Prüfen fiel ein zweiter Fall auf: War die vorige PDF selbst noch beim Öffnen, riss ihr Schließen die neue mit, und die Seite blieb ohne Ergebnis hängen.
+
+**Lösung.**
+- `pdfOeffnen()` in `src/format/pdf.ts` lässt immer nur eine PDF zu. Die nächste wartet, bis die vorige ganz geschlossen ist. pdf.js bricht dabei laufende Zeichen- und Textaufgaben ab und wartet auf ihr Ende.
+- `schliessen()` in `src/main.ts` löst das Schließen sofort aus, auch mitten im Öffnen. Jede Datei hat dafür ihr eigenes Abbruchsignal. Meldungen einer alten Datei werden verworfen.
+- Antwortet der Worker beim Schließen 5 s lang nicht, wird er durch einen neuen ersetzt, damit die Seite nicht hängen bleibt. Dieser Notfall ist nicht getestet.
+
+**Test.** Die neue Gruppe `tests/wechsel.test.mjs` öffnet je 30 PDFs mit 0, 100 und 600 ms Abstand nach dem Ergebnis. Dazu kommen 0, 20, 100 und 600 ms Abstand, ohne auf das Ergebnis zu warten. Es gab nie eine Fehlermeldung und immer das richtige Ergebnis. Gegenprobe: Mit der alten Fassung scheitern 5 der 8 Prüfungen.
+
+**pdf-zu-bild** (nur gelesen, ausprobiert an einer Kopie außerhalb des Projekts): Dort wartet das Öffnen bereits auf das Schließen der vorigen PDF, höchstens 3 s. In 150 Wechseln trat kein Fehler auf. Im Code bleiben zwei Lücken, die ich nicht auslösen konnte:
+- Wird eine PDF gewählt, während die vorige noch geöffnet wird, teilen sich beide den Worker, und das Schließen der alten kann die neue treffen.
+- `pdfLaden()` in `src/main.ts` prüft bei einem Fehler nicht, ob er zur aktuellen Datei gehört. Die Meldung einer alten PDF könnte bei der neuen erscheinen.

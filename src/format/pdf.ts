@@ -2,7 +2,7 @@
 // pdf.js braucht das DOM und läuft deshalb hier im Hauptthread; das Zerlegen der Datei übernimmt der pdf.js-Worker.
 // Nichts wird nachgeladen (keine CMaps, Standardschriften, WASM). pdfjs-dist ist exakt auf 6.5.438 festgelegt.
 import * as pdfjs from "pdfjs-dist";
-import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
+import type { PDFDocumentLoadingTask, PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { pdfAngaben } from "../metadaten/pdf.ts";
 import { Lesefehler, type Block, type Inhalt, type Luecke, type Spanne } from "../modell.ts";
@@ -24,16 +24,52 @@ export function pdfWorkerStarten(): void {
   pdfjs.GlobalWorkerOptions.workerPort = w;
 }
 
-const ZEITGRENZE_MS = 60_000;
+const ZEITGRENZE_MS = 60_000, ABBAU_MS = 5_000;
 
-export async function pdfOeffnen(daten: Uint8Array): Promise<PDFDocumentProxy> {
-  pdfWorkerStarten();
-  const task = pdfjs.getDocument({ data: daten, useSystemFonts: true, disableAutoFetch: true, disableStream: true, verbosity: pdfjs.VerbosityLevel.ERRORS });
+/**
+ * Alle PDFs teilen sich einen pdf.js-Worker, deshalb ist immer höchstens eine offen: Die nächste wartet, bis die vorige
+ * vollständig abgebaut ist. Sonst lehnt pdf.js sie ab („the worker is being destroyed“) oder verliert mit der alten
+ * auch die neue.
+ */
+let belegt: Promise<void> = Promise.resolve();
+
+/** destroy() bricht laufende Zeichen- und Textaufgaben ab und wartet auf ihr Ende. Hängt der Worker, kommt ein frischer. */
+async function abbauen(task: PDFDocumentLoadingTask): Promise<void> {
+  const w = worker;
+  let uhr = 0;
+  const haengt = new Promise<true>((r) => { uhr = window.setTimeout(() => r(true), ABBAU_MS); });
+  if (await Promise.race([task.destroy().catch(() => {}), haengt]) && worker === w) { w?.terminate(); worker = null; }
+  window.clearTimeout(uhr);
+}
+
+/** Öffnet eine PDF. Sie bleibt offen, bis abbruch ausgelöst wird – auch schon während des Öffnens (Ergebnis dann null). */
+export async function pdfOeffnen(daten: Uint8Array, abbruch: AbortSignal): Promise<PDFDocumentProxy | null> {
+  const davor = belegt;
+  let freigeben = () => {};
+  belegt = new Promise((r) => { freigeben = r; });
+  await davor;
+  if (abbruch.aborted) { freigeben(); return null; }
+  let task: PDFDocumentLoadingTask;
+  try {
+    pdfWorkerStarten();
+    task = pdfjs.getDocument({ data: daten, useSystemFonts: true, disableAutoFetch: true, disableStream: true, verbosity: pdfjs.VerbosityLevel.ERRORS });
+  } catch (e) {
+    freigeben();
+    throw e;
+  }
+  const schliessen = () => void abbauen(task).then(freigeben);
   let uhr = 0;
   try {
-    return await Promise.race([task.promise, new Promise<never>((_, nein) => { uhr = window.setTimeout(() => nein(new Error("Zeitgrenze")), ZEITGRENZE_MS); })]);
+    const doc = await Promise.race([task.promise, new Promise<never>((_, nein) => {
+      uhr = window.setTimeout(() => nein(new Error("Zeitgrenze")), ZEITGRENZE_MS);
+      abbruch.addEventListener("abort", () => nein(new Error("abgebrochen")), { once: true });
+    })]);
+    if (abbruch.aborted) throw new Error("abgebrochen");
+    abbruch.addEventListener("abort", schliessen, { once: true });
+    return doc;
   } catch (e) {
-    void task.destroy().catch(() => {});
+    schliessen();
+    if (abbruch.aborted) return null;
     if (e instanceof Error && e.name === "PasswordException") throw new Lesefehler("Die PDF ist mit einem Kennwort geschützt und kann nicht geprüft werden.");
     throw new Lesefehler("Die PDF konnte nicht gelesen werden. Vielleicht ist sie beschädigt.");
   } finally {

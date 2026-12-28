@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { PROJEKT } from "./hilfen.mjs";
 import { testdateienErzeugen } from "./testdateien.mjs";
 
-const GRUPPEN = ["kern", "bauen", "seite", "ansicht"];
+const GRUPPEN = ["kern", "bauen", "seite", "wechsel", "ansicht"];
 const ERGEBNIS = "@@ERGEBNIS@@";
 const [einzeln, kind] = process.argv.slice(2);
 if (!existsSync(join(PROJEKT, "dist", "index.html"))) { console.error("✗ dist fehlt – bitte zuerst „npm run build“."); process.exit(1); }

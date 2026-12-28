@@ -143,7 +143,8 @@ export function pdfBauen({ seiten, info, xmp, falsch, anhang }) {
     const text = s.zeilen?.length ? `BT /F1 11 Tf 60 780 Td 16 TL ${s.zeilen.map((z) => `(${esc(z)}) Tj T*`).join(" ")} ET` : "";
     // zellen: [x, y, Text] an fester Stelle, für Tabellen
     const zellen = (s.zellen ?? []).map(([x, y, z]) => `BT /F1 11 Tf ${x} ${y} Td (${esc(z)}) Tj ET`).join(" ");
-    const inhalt = neuesObj(strom("", winansi((s.bild ? [[475, 700, 60, 70]] : s.bilder ?? []).map(([b, h, x, y]) => `q ${b} 0 0 ${h} ${x} ${y} cm /B Do Q `).join("") + text + zellen)));
+    const striche = Array.from({ length: s.striche ?? 0 }, (_, i) => `${60 + (i % 480)} ${60 + (i % 90)} m ${70 + (i % 460)} ${(i % 100) + 60} l S\n`).join("");
+    const inhalt = neuesObj(strom("", winansi(striche + (s.bild ? [[475, 700, 60, 70]] : s.bilder ?? []).map(([b, h, x, y]) => `q ${b} 0 0 ${h} ${x} ${y} cm /B Do Q `).join("") + text + zellen)));
     const annots = (s.anmerkungen ?? []).map((a) => {
       const n = neuesObj(`<< /Type /Annot /Rect [60 ${a.y} 300 ${a.y + 20}] ${a.dict} >>`);
       if (a.feld) felder.push(n);
@@ -241,6 +242,10 @@ export async function testdateienErzeugen() {
     { zeilen: ZEILEN },
     { zeilen: ZEILEN, bilder: Array.from({ length: 10 }, (_, i) => [300, 20, 60, 300 + i * 20]) }, // ein Bild in zehn Streifen
   ] }));
+  // Je drei Seiten mit eigener Fallnummer, für den schnellen Wechsel. Seite 1 ist aufwendig zu zeichnen, damit das
+  // Schließen in laufende Arbeit fällt
+  mkdirSync(join(FIX, "wechsel"), { recursive: true });
+  for (let i = 0; i < 30; i++) schreiben(`wechsel/${i}.pdf`, pdfBauen({ seiten: [1, 2, 3].map((n) => ({ striche: n === 1 ? 15_000 : 0, zeilen: [`Seite ${n}, Fallnummer: 47110${String(i).padStart(2, "0")}`, ...Array(35).fill(ZEILEN[1])], bilder: [[200, 100, 60, 100]] })) }));
   // Tabelle, deren dritte Zeile nur eine gefüllte Zelle hat
   const TAB = [["Name", "Station", "Zimmer", "Fallnummer"], ["Klara Birkenfeld", "3", "12", "4711882"], ["", "4C", "", ""], ["Konrad Ulmenhof", "5", "14", "4711883"]];
   schreiben("tabelle.pdf", pdfBauen({ seiten: [{ zellen: TAB.flatMap((z, i) => z.flatMap((t, j) => (t ? [[[60, 200, 300, 400][j], 740 - i * 20, t]] : []))) }] }));

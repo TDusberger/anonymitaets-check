@@ -21,7 +21,7 @@ const ablage = hole("ablage"), dateiwahl = hole<HTMLInputElement>("dateiwahl");
 const medizinisch = hole<HTMLInputElement>("medizinisch");
 const balken = hole<HTMLProgressElement>("balken");
 
-interface Sitzung { nr: number; datei: File; format: Format; pdf: PDFDocumentProxy | null; pruefung?: Pruefung; datum: Date }
+interface Sitzung { nr: number; datei: File; format: Format; pdf: PDFDocumentProxy | null; /** schließt die PDF, auch beim Öffnen */ abbruch: AbortController; pruefung?: Pruefung; datum: Date }
 let sitzung: Sitzung | null = null;
 let zaehler = 0;
 let filter: Filter = { arten: new Set(), stufen: new Set() };
@@ -100,7 +100,7 @@ function ablageGross(): void { ablage.classList.remove("ablage--kompakt"); hole(
 
 function schliessen(): void {
   if (sitzung) beauftragen({ art: "abbrechen", nr: ++zaehler });
-  void sitzung?.pdf?.loadingTask.destroy().catch(() => {});
+  sitzung?.abbruch.abort(); // die nächste PDF wartet in pdfOeffnen, bis diese ganz geschlossen ist
   sitzung = null;
   abgehakt.clear();
   filter = { arten: new Set(), stufen: new Set() };
@@ -129,7 +129,7 @@ function fehler(text: string): void {
 async function pruefen(datei: File): Promise<void> {
   schliessen();
   const nr = ++zaehler;
-  const s: Sitzung = (sitzung = { nr, datei, format: "text", pdf: null, datum: new Date() });
+  const s: Sitzung = (sitzung = { nr, datei, format: "text", pdf: null, abbruch: new AbortController(), datum: new Date() });
   const gilt = () => sitzung === s;
   ablage.classList.add("ablage--kompakt");
   hole("dateiinfo").textContent = datei.name;
@@ -141,8 +141,8 @@ async function pruefen(datei: File): Promise<void> {
     const bytes = new Uint8Array(await datei.arrayBuffer());
     if (!gilt()) return;
     if (s.format !== "pdf") return beauftragen({ art: "datei", nr, format: s.format, name: datei.name, kontext: kontext(), bytes }, [bytes.buffer]);
-    const pdf = await pdfOeffnen(bytes);
-    if (!gilt()) return void pdf.loadingTask.destroy();
+    const pdf = await pdfOeffnen(bytes, s.abbruch.signal);
+    if (!pdf || !gilt()) return;
     s.pdf = pdf;
     const inhalt = await pdfLesen(pdf, (seite, von) => fortschritt("Der Text der Seiten wird gelesen …", (seite - 1) / von / 2), gilt);
     if (inhalt) beauftragen({ art: "inhalt", nr, name: datei.name, kontext: kontext(), inhalt });
