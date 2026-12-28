@@ -76,8 +76,7 @@ function csvBloecke(text: string): Block[] {
     const anfaenge = zellen.map((z, i) => {
       if (i) t += "\t";
       const start = t.length;
-      // bis personendaten-erkennung Nr. 18 behebt (ERKENNUNG-RUECKMELDUNG.md): Zeilen mit nur einer gefüllten Zelle beenden sonst die Tabelle
-      t += z.replace(/\s+/g, " ").trim() || "–";
+      t += z.replace(/\s+/g, " ").trim();
       return { start, name: `Spalte ${i + 1}${hatKopf && zeile > 1 && kopf[i] ? ` (${kopf[i]})` : ""}` };
     });
     return { bereich: "tabelle", ort: `Zeile ${zeile}`, gruppe: "csv", text: t, zellen: anfaenge };

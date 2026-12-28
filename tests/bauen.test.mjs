@@ -35,6 +35,11 @@ export async function ausfuehren() {
     console.log(`  ${gleich ? "·" : "!"} Kopf-Modul ist ${gleich ? "auf dem Stand von" : "älter oder neuer als die Fassung in"} dusberger-com`);
   }
   const v = (n) => JSON.parse(readFileSync(join(PROJEKT, "package.json"), "utf8")).dependencies[n];
-  g.pruefe("pdfjs-dist und Erkennung fest eingebunden", v("pdfjs-dist") === "6.5.438" && v("personendaten-erkennung").endsWith("#v1.3.0"));
+  g.pruefe("pdfjs-dist und Erkennung fest eingebunden", v("pdfjs-dist") === "6.5.438" && v("personendaten-erkennung").endsWith("#v1.3.1"));
+  // „npm install“ allein behält bei einem neuen Tag die alte Fassung; deshalb auch Sperrdatei und Installiertes prüfen
+  const json = (...n) => JSON.parse(readFileSync(join(PROJEKT, ...n), "utf8"));
+  const soll = v("personendaten-erkennung").split("#v")[1], sperre = json("package-lock.json").packages;
+  const staende = [sperre[""].dependencies["personendaten-erkennung"].split("#v")[1], sperre["node_modules/personendaten-erkennung"].version, json("node_modules", "personendaten-erkennung", "package.json").version];
+  g.pruefe("Erkennung: Sperrdatei und installierte Fassung wie in package.json", staende.every((x) => x === soll), staende.join(", "));
   return g;
 }

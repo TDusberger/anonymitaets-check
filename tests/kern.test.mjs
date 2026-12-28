@@ -161,13 +161,14 @@ export async function ausfuehren() {
     hat(p, "ZIMMER", "12", ort);
   }
 
-  // Nr. 18: Zeile mit nur einer gefüllten Zelle; besteht nur mit dem Platzhalter für leere Zellen
+  // Nr. 18: Zeile mit nur einer gefüllten Zelle
   const nr18 = "Name\tStation\tFallnummer\nKlara Birkenfeld\t3\t4711882\n\t4\t\nKonrad Ulmenhof\t5\t4711883";
   const soll18 = "PATIENT Klara Birkenfeld|STATION 3|FALLNUMMER 4711882|STATION 4|PATIENT Konrad Ulmenhof|STATION 5|FALLNUMMER 4711883";
-  for (const [f, n, b, ort] of [["text", "x.csv", new TextEncoder().encode(nr18), "Zeile 4, Spalte 3 (Fallnummer)"], ["word", "x.docx", wordAusText(nr18), "Tabelle 1, Zeile 4, Spalte 3"]]) {
+  for (const [f, n, b, ort] of [["text", "x.csv", new TextEncoder().encode(nr18), "Zeile 4, Spalte 3 (Fallnummer)"], ["text", "x.txt", new TextEncoder().encode(nr18), "Zeile 4"], ["text", "x.md", new TextEncoder().encode(nr18), "Zeile 4"], ["word", "x.docx", wordAusText(nr18), "Tabelle 1, Zeile 4, Spalte 3"]]) {
     const p = await pruefen(lesen(f, n, b), n), ist = p.treffer.map((t) => `${t.art} ${t.text}`).join("|");
     g.pruefe(`Nr. 18 (${n}): Zeile mit einer gefüllten Zelle beendet die Tabelle nicht`, ist === soll18, ist === soll18 ? "" : ist);
     hat(p, "FALLNUMMER", "4711883", ort);
+    g.pruefe(`${n}: leere Zellen bleiben leer, kein Platzhalter`, p.bloecke.every((x) => !x.text.includes("–")) && p.bloecke.some((x) => x.text === "\t4\t"));
   }
 
   g.abschnitt("Zusammenfassung");

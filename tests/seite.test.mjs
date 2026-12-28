@@ -99,6 +99,10 @@ export async function ausfuehren() {
     g.pruefe("Hinweis am Export", /enthält selbst personenbezogene Daten/.test(await text(".export")));
 
     g.abschnitt("PDF");
+    await laden("tabelle.pdf");
+    const tab = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll(".art")].map((a) => [a.querySelector("h3").firstChild.textContent, [...a.querySelectorAll(".werttext")].map((w) => w.textContent).join()])));
+    g.pruefe("Tabelle: Zeile mit einer gefüllten Zelle beendet sie nicht (Nr. 18)", tab.Fallnummer === "4711882,4711883" && tab.Zimmer === "12,14" && tab.Station === "3,5", JSON.stringify(tab));
+    await p.waitForTimeout(500); // Vorschau zu Ende zeichnen lassen, siehe BERICHT.md (schneller Wechsel zwischen PDFs)
     await laden("brief.pdf");
     const hinweise = await text("#hinweise");
     g.pruefe("Bildseite gemeldet, nur sie", hinweise.includes("Seite 2 enthält offenbar nur ein Bild – Bildinhalte werden in dieser Version nicht geprüft.") && !/Seite [13] enthält/.test(hinweise), hinweise);
