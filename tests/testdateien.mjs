@@ -212,6 +212,9 @@ function heic(t) {
   return Buffer.concat([ftyp, meta(ab), box("mdat", daten)]);
 }
 
+/** Kleines Word-Dokument aus Text; Tabulator oder Semikolon ergibt eine Tabelle. */
+export const wordAusText = (t) => word(/[\t;]/.test(t) ? tabelle(t.split("\n").map((z) => z.split(/[\t;]/))) : t.split("\n").map((z) => absatz(z)).join(""), {}, false);
+
 export async function testdateienErzeugen() {
   mkdirSync(FIX, { recursive: true });
   const schreiben = (n, d) => writeFileSync(join(FIX, n), d);

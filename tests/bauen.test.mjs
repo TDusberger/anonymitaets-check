@@ -35,6 +35,6 @@ export async function ausfuehren() {
     console.log(`  ${gleich ? "·" : "!"} Kopf-Modul ist ${gleich ? "auf dem Stand von" : "älter oder neuer als die Fassung in"} dusberger-com`);
   }
   const v = (n) => JSON.parse(readFileSync(join(PROJEKT, "package.json"), "utf8")).dependencies[n];
-  g.pruefe("pdfjs-dist und Erkennung fest eingebunden", v("pdfjs-dist") === "6.5.438" && v("personendaten-erkennung").endsWith("#v1.2.0"));
+  g.pruefe("pdfjs-dist und Erkennung fest eingebunden", v("pdfjs-dist") === "6.5.438" && v("personendaten-erkennung").endsWith("#v1.3.0"));
   return g;
 }

@@ -2,7 +2,9 @@
 // Alles Weitere muss ohne Netz gehen.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { ARTEN } from "../src/texte.ts";
 import { browserStarten, FIX, gruppe } from "./hilfen.mjs";
+import { FAELLE } from "./rueckmeldung.mjs";
 import { serverStarten } from "./vercel-server.mjs";
 
 const NICHTS = "Die automatische Prüfung hat nichts gefunden. Sie kann Angaben übersehen – bitte trotzdem selbst durchsehen.";
@@ -61,6 +63,22 @@ export async function ausfuehren() {
     g.pruefe("Treffer im Ausschnitt hervorgehoben", await telefon.locator(".ausschnitt mark").textContent() === "030 23125789");
     const meta = p.locator(".art", { hasText: "Versteckte Angaben" });
     g.pruefe("Versteckte Angaben mit Link zum Entfernen", (await meta.textContent()).includes("Erika Testautorin") && await meta.locator('a[href^="https://metadaten.dusberger.com"]').count() === 1);
+
+    g.abschnitt("Fälle aus ERKENNUNG-RUECKMELDUNG.md in der Liste");
+    const abweichend = [];
+    const datei = (name, t) => ({ name, mimeType: "text/plain", buffer: Buffer.from(t) });
+    for (const [nr, t, soll] of FAELLE) {
+      await laden("", datei(`fall-${nr}.txt`, t));
+      const ist = await p.evaluate(() => [...document.querySelectorAll(".art")].flatMap((a) => [...a.querySelectorAll(".werttext")].map((w) => `${a.querySelector("h3").firstChild.textContent} ${w.textContent}`)));
+      const erwartet = soll.map((x) => { const i = x.indexOf(" "); return `${ARTEN[x.slice(0, i)]} ${x.slice(i + 1)}`; });
+      if (ist.sort().join("|") !== erwartet.sort().join("|")) abweichend.push(`Nr. ${nr}: ${ist.join(" | ") || "nichts"}`);
+    }
+    g.pruefe(`${FAELLE.length} Texte, Art und Wert wie erwartet`, !abweichend.length, abweichend.join("; "));
+    await laden("", datei("konto.txt", "Konto 532013000, BLZ 37040044\nKundennummer 4711882"));
+    await p.click('.chip:has-text("Kontonummer")');
+    g.pruefe("Kontonummer: eigene Gruppe und Filter", await p.locator(".art").count() === 1 && /^Kontonummer oder BLZ\s*2$/.test((await text(".art h3")).trim()), await text(".art h3"));
+    g.pruefe("Vorgangs-, Kunden- oder Rechnungsnummer im Filter", await p.locator('.chip:has-text("Vorgangs-, Kunden- oder Rechnungsnummer")').count() === 1);
+    await laden("vollstaendig.docx");
 
     g.abschnitt("Filter und Abhaken");
     const arten = await p.locator(".art").count();

@@ -91,12 +91,13 @@ class Sammler {
           f.geloescht.push(...schieben(t.geloescht, um));
           f.ausgeblendet.push(...schieben(t.ausgeblendet, um));
         }
-        if (leer) f.text += "–"; // leere Zelle sichtbar lassen, sonst verrutschen für die Erkennung die Spalten
+        // bis personendaten-erkennung Nr. 18 behebt (ERKENNUNG-RUECKMELDUNG.md): Zeilen mit nur einer gefüllten Zelle beenden sonst die Tabelle
+        if (leer) f.text += "–";
       });
       return { f, anfaenge };
     };
     const jetzt = bauen(false), frueher = zellen.some((z) => z.some(hatGeloeschtes)) ? bauen(true).f : null;
-    if (/^[–\s]*$/.test(jetzt.f.text)) jetzt.f.text = "";
+    if (/^[–\s]*$/.test(jetzt.f.text)) jetzt.f.text = ""; // Zeile nur aus Platzhaltern
     const ort = `${this.name ? `${this.name}, ` : ""}Tabelle ${tabelle}, Zeile ${zeile}`;
     this.ablegen(ort, "tabelle", `${this.gruppe}/tabelle${tabelle}`, jetzt.f, frueher, { zellen: jetzt.anfaenge });
     this.zuletzt = `Tabelle ${tabelle}`;

@@ -8,7 +8,10 @@ import { textDekodieren, trennzeichen } from "../src/format/text.ts";
 import { lesen, pruefen } from "../src/pruefen.ts";
 import { bilderFinden } from "../src/format/pdfbilder.ts";
 import { ARTEN, inhaltUngeprueft, NICHTS, zusammenfassung } from "../src/texte.ts";
+import { ERSETZ_TYPEN } from "personendaten-erkennung";
 import { FIX, gruppe } from "./hilfen.mjs";
+import { FAELLE, istTabelle } from "./rueckmeldung.mjs";
+import { wordAusText } from "./testdateien.mjs";
 
 const bytes = (n) => new Uint8Array(readFileSync(join(FIX, n)));
 const laden = (n) => { const b = bytes(n); return pruefen(lesen(formatErkennen(n, b.subarray(0, 1024)), n, b), n); };
@@ -138,6 +141,35 @@ export async function ausfuehren() {
   }
   g.pruefe("156 verstümmelte Dateien ohne Absturz", abstuerze === 0, abstuerze ? `${abstuerze} Abstürze` : "");
 
+  g.abschnitt("Typen des Pakets");
+  const ohne = ERSETZ_TYPEN.filter((t) => !ARTEN[t]?.trim()), fremd = Object.keys(ARTEN).filter((t) => t !== "METADATEN" && !ERSETZ_TYPEN.includes(t));
+  g.pruefe("jeder Typ hat eine Bezeichnung", ERSETZ_TYPEN.length > 30 && !ohne.length, ohne.join());
+  g.pruefe("keine Bezeichnung ohne Typ, keine doppelt", !fremd.length && new Set(Object.values(ARTEN)).size === Object.keys(ARTEN).length, fremd.join());
+  g.pruefe("Bezeichnungen der Nummern", ARTEN.KONTONUMMER === "Kontonummer oder BLZ" && ARTEN.ADRESSE === "Straße, Postfach" && ARTEN.VORGANGSNUMMER === "Vorgangs-, Kunden- oder Rechnungsnummer");
+
+  g.abschnitt("Fälle aus ERKENNUNG-RUECKMELDUNG.md");
+  for (const [nr, text, soll] of FAELLE) {
+    const roh = new TextEncoder().encode(text), falsch = [];
+    for (const [f, n, b] of [["text", "x.txt", roh], ...(istTabelle(text) ? [["text", "x.csv", roh]] : []), ["word", "x.docx", wordAusText(text)]]) {
+      const ist = (await pruefen(lesen(f, n, b), n)).treffer.filter((t) => t.art !== "METADATEN").map((t) => `${t.art} ${t.text}`);
+      if (ist.join("|") !== soll.join("|")) falsch.push(`${n}: ${ist.join(" | ") || "nichts"}`);
+    }
+    g.pruefe(`Nr. ${nr}: ${text.replace(/\t/g, "⇥").replace(/\n/g, "⏎")}`, !falsch.length, falsch.join("; "));
+  }
+  for (const [n, b, ort] of [["x.csv", new TextEncoder().encode(FAELLE.find(([nr]) => nr === 11)[1]), "Zeile 2, Spalte 3 (Zimmer)"], ["x.docx", wordAusText(FAELLE.find(([nr]) => nr === 11)[1]), "Tabelle 1, Zeile 2, Spalte 3"]]) {
+    const p = await pruefen(lesen(n.endsWith("csv") ? "text" : "word", n, b), n);
+    hat(p, "ZIMMER", "12", ort);
+  }
+
+  // Nr. 18: Zeile mit nur einer gefüllten Zelle; besteht nur mit dem Platzhalter für leere Zellen
+  const nr18 = "Name\tStation\tFallnummer\nKlara Birkenfeld\t3\t4711882\n\t4\t\nKonrad Ulmenhof\t5\t4711883";
+  const soll18 = "PATIENT Klara Birkenfeld|STATION 3|FALLNUMMER 4711882|STATION 4|PATIENT Konrad Ulmenhof|STATION 5|FALLNUMMER 4711883";
+  for (const [f, n, b, ort] of [["text", "x.csv", new TextEncoder().encode(nr18), "Zeile 4, Spalte 3 (Fallnummer)"], ["word", "x.docx", wordAusText(nr18), "Tabelle 1, Zeile 4, Spalte 3"]]) {
+    const p = await pruefen(lesen(f, n, b), n), ist = p.treffer.map((t) => `${t.art} ${t.text}`).join("|");
+    g.pruefe(`Nr. 18 (${n}): Zeile mit einer gefüllten Zelle beendet die Tabelle nicht`, ist === soll18, ist === soll18 ? "" : ist);
+    hat(p, "FALLNUMMER", "4711883", ort);
+  }
+
   g.abschnitt("Zusammenfassung");
   const leer = await laden("harmlos.txt");
   // Nachgebaute Prüfung: „M“ = versteckte Angabe, sonst Treffer im Text
@@ -160,5 +192,8 @@ export async function ausfuehren() {
   g.pruefe("Text: Datei, Datum, Treffer, Fundstelle", ["vollstaendig.docx", "27.12.2026, 16:30", "- Mathilde Hasenbein | Absatz 2, gelöschter Text"].every((x) => t.includes(x)));
   g.pruefe("beide: nicht Geprüftes mit Fundstelle", c.includes('"Nicht geprüft";"1 Bild";"Ohne feste Stelle";""') && t.includes("- Ohne feste Stelle: 1 Bild – Inhalt wird nicht geprüft"));
   g.pruefe("beide: Hinweis auf personenbezogene Daten in der Liste", [c, t].every((x) => x.includes("Die Liste enthält selbst personenbezogene Daten.")));
+  const konto = await pruefen(lesen("text", "k.txt", new TextEncoder().encode("Konto 532013000, BLZ 37040044\nKundennummer 4711882")), "k.txt");
+  const kl = { datei: "k.txt", datum: new Date(2026, 11, 28), pruefung: konto, abgehakt: new Set() };
+  g.pruefe("beide: Kontonummer und Vorgangs-, Kunden- oder Rechnungsnummer benannt", ['"Kontonummer oder BLZ";"532013000";"Zeile 1"', '"Vorgangs-, Kunden- oder Rechnungsnummer";"4711882";"Zeile 2"'].every((x) => alsCsv(kl).includes(x)) && ["Kontonummer oder BLZ (2)", "Vorgangs-, Kunden- oder Rechnungsnummer (1)"].every((x) => alsText(kl).includes(x)));
   return g;
 }

@@ -9,10 +9,10 @@ export const QUELLCODE = "https://github.com/TDusberger/anonymitaets-check";
 export const ARTEN: Record<Art, string> = {
   PATIENT: "Person (Patient, Betroffene)", ANGEHOERIGER: "Person (Angehörige)", ARZT: "Person (ärztlicher Dienst)", PFLEGE: "Person (Pflege)",
   PERSONAL: "Person (weiteres Personal)", PERSON: "Person (andere)", GEBURTSDATUM: "Geburtsdatum", ALTER: "Alter ab 90",
-  ADRESSE: "Straße", PLZ: "Postleitzahl", ORT: "Ort", TELEFON: "Telefon", EMAIL: "E-Mail",
+  ADRESSE: "Straße, Postfach", PLZ: "Postleitzahl", ORT: "Ort", TELEFON: "Telefon", EMAIL: "E-Mail",
   KVNR: "Versichertennummer", RVNR: "Rentenversicherungsnummer", STEUER_ID: "Steuer-ID", AUSWEISNUMMER: "Ausweisnummer",
-  FALLNUMMER: "Fallnummer", PATIENTENNUMMER: "Patientennummer", AUFTRAGSNUMMER: "Auftragsnummer", VORGANGSNUMMER: "Vorgangsnummer",
-  PERSONALNUMMER: "Personalnummer", ARZTNUMMER: "Arztnummer", KENNZEICHEN: "Kfz-Kennzeichen", IBAN: "IBAN", KREDITKARTE: "Kreditkarte",
+  FALLNUMMER: "Fallnummer", PATIENTENNUMMER: "Patientennummer", AUFTRAGSNUMMER: "Auftragsnummer", VORGANGSNUMMER: "Vorgangs-, Kunden- oder Rechnungsnummer",
+  PERSONALNUMMER: "Personalnummer", ARZTNUMMER: "Arztnummer", KENNZEICHEN: "Kfz-Kennzeichen", IBAN: "IBAN", KONTONUMMER: "Kontonummer oder BLZ", KREDITKARTE: "Kreditkarte",
   BENUTZERNAME: "Benutzername", PASSWORT: "Passwort", SCHLUESSEL: "Zugangsschlüssel", IP_ADRESSE: "IP-Adresse", RECHNERNAME: "Rechnername",
   PERSONENMERKMAL: "Persönliches Merkmal", BERUF: "Beruf", ARBEITGEBER: "Arbeitgeber", KRANKENKASSE: "Krankenkasse", EINRICHTUNG: "Einrichtung",
   STATION: "Station", ZIMMER: "Zimmer", DATUM: "Datum", METADATEN: "Versteckte Angaben (Metadaten)",
