@@ -2,9 +2,9 @@
 // Alles Weitere muss ohne Netz gehen.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { ARTEN } from "../src/texte.ts";
+import { arten } from "../src/texte.ts";
 import { browserStarten, FIX, gruppe } from "./hilfen.mjs";
-import { FAELLE } from "./rueckmeldung.mjs";
+import { allgemein, FAELLE } from "./rueckmeldung.mjs";
 import { serverStarten } from "./vercel-server.mjs";
 
 const NICHTS = "Die automatische Prüfung hat nichts gefunden. Sie kann Angaben übersehen – bitte trotzdem selbst durchsehen.";
@@ -70,7 +70,7 @@ export async function ausfuehren() {
     for (const [nr, t, soll] of FAELLE) {
       await laden("", datei(`fall-${nr}.txt`, t));
       const ist = await p.evaluate(() => [...document.querySelectorAll(".art")].flatMap((a) => [...a.querySelectorAll(".werttext")].map((w) => `${a.querySelector("h3").firstChild.textContent} ${w.textContent}`)));
-      const erwartet = soll.map((x) => { const i = x.indexOf(" "); return `${ARTEN[x.slice(0, i)]} ${x.slice(i + 1)}`; });
+      const erwartet = allgemein(soll).map((x) => { const i = x.indexOf(" "); return `${arten("allgemein")[x.slice(0, i)]} ${x.slice(i + 1)}`; });
       if (ist.sort().join("|") !== erwartet.sort().join("|")) abweichend.push(`Nr. ${nr}: ${ist.join(" | ") || "nichts"}`);
     }
     g.pruefe(`${FAELLE.length} Texte, Art und Wert wie erwartet`, !abweichend.length, abweichend.join("; "));
@@ -81,14 +81,39 @@ export async function ausfuehren() {
     await laden("vollstaendig.docx");
 
     g.abschnitt("Filter und Abhaken");
-    const arten = await p.locator(".art").count();
+    const alleArten = await p.locator(".art").count();
     await p.click('.chip:has-text("IBAN")');
-    g.pruefe("Filter zeigt nur die gewählte Art", await p.locator(".art").count() === 1 && arten > 5 && await p.getAttribute('.chip:has-text("IBAN")', "aria-pressed") === "true");
-    await p.click('.chip:has-text("Alle")');
-    g.pruefe("Filter aufgehoben", await p.locator(".art").count() === arten);
+    g.pruefe("Filter zeigt nur die gewählte Art", await p.locator(".art").count() === 1 && alleArten > 5 && await p.getAttribute('.chip:has-text("IBAN")', "aria-pressed") === "true");
+    await p.click('#filter .chip:has-text("Alle")');
+    g.pruefe("Filter aufgehoben", await p.locator(".art").count() === alleArten);
     await telefon.locator("input").check();
     g.pruefe("Abhaken: Stand, Liste und Vorschau", /^1 von 25 .*24 offen/.test(await text("#stand")) && await p.locator(".wert.erledigt").count() === 1 && await p.locator("mark.abgehakt").count() >= 1);
     g.pruefe("nichts gespeichert", await p.evaluate(async () => localStorage.length === 0 && sessionStorage.length === 0 && document.cookie === "" && (await indexedDB.databases()).length === 0));
+
+    g.abschnitt("Sicherheit und Kontext");
+    await laden("", datei("miete.txt", "Unser Mieter Ottokar Wiesengrund zahlt nicht.\nName: Konrad Ulmenhof\nRückfragen an Frau Petra Schmidt, Telefon 030 23125123"));
+    const sicht = () => p.evaluate(() => [...document.querySelectorAll(".art")].map((a) => `${a.querySelector("h3").firstChild.textContent}: ${[...a.querySelectorAll(".wert")].map((x) => `${x.querySelector(".werttext").textContent} [${x.querySelector(".stufe").lastChild.textContent}]`).join(", ")}`).join(" | "));
+    g.pruefe("Vorgabe allgemein: „Person“, Etikett je Treffer, sicher zuerst", !await p.isChecked("#medizinisch") && await sicht() === "Person: Konrad Ulmenhof [sicher], Petra Schmidt [wahrscheinlich], Ottokar Wiesengrund [unsicher] | Telefon: 030 23125123 [sicher]", await sicht());
+    g.pruefe("Zusammenfassung nennt Unsicheres", await text("#summeUnsicher") === "Davon 1 unsicher – bitte besonders prüfen.");
+    await wert("Petra Schmidt").locator("input").check();
+    await p.click('#filterStufe .chip:has-text("unsicher")');
+    g.pruefe("Filter nach Sicherheit", await sicht() === "Person: Ottokar Wiesengrund [unsicher]", await sicht());
+    await p.click('#filter .chip:has-text("Telefon")');
+    g.pruefe("beide Filter zusammen ohne Treffer: Meldung", /Kein Hinweis passt/.test(await text("#liste")));
+    await p.click('#filter .chip:has-text("Alle")');
+    await p.locator("#medizinisch").focus();
+    await p.keyboard.press("Space");
+    await p.waitForFunction(() => /^Neu geprüft/.test(document.getElementById("kontextStand").textContent) && !document.getElementById("ergebnis").inert);
+    g.pruefe("Umschalten prüft neu, Sicherheitsfilter und Fokus bleiben", (await sicht()).endsWith("Ottokar Wiesengrund [unsicher]") && await p.locator(".wert").count() === 1 && await p.evaluate(() => document.activeElement.id) === "medizinisch", await sicht());
+    await p.click('#filterStufe .chip:has-text("Alle")');
+    g.pruefe("medizinisch: „Person (Patient, Betroffene)“, Häkchen bleibt", /Person \(Patient, Betroffene\): Konrad Ulmenhof/.test(await sicht()) && await p.locator(".wert.erledigt .werttext").textContent() === "Petra Schmidt" && /^1 von 4/.test(await text("#stand")), await sicht());
+    await p.click(".schalter");
+    await p.click(".schalter");
+    await p.click(".schalter");
+    await p.waitForFunction(() => document.querySelector(".art h3")?.firstChild.textContent === "Person" && document.getElementById("fortschritt").hidden);
+    g.pruefe("mehrfach schnell umgeschaltet: letzter Stand gilt", !await p.isChecked("#medizinisch") && (await sicht()).startsWith("Person: Konrad"));
+    await laden("vollstaendig.docx");
+    await telefon.locator("input").check();
 
     g.abschnitt("Export");
     for (const [knopf, name] of [["#exportCsv", "Hinweisliste vollstaendig.csv"], ["#exportText", "Hinweisliste vollstaendig.txt"]]) {
@@ -101,7 +126,7 @@ export async function ausfuehren() {
     g.abschnitt("PDF");
     await laden("tabelle.pdf");
     const tab = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll(".art")].map((a) => [a.querySelector("h3").firstChild.textContent, [...a.querySelectorAll(".werttext")].map((w) => w.textContent).join()])));
-    g.pruefe("Tabelle: Zeile mit einer gefüllten Zelle beendet sie nicht (Nr. 18)", tab.Fallnummer === "4711882,4711883" && tab.Zimmer === "12,14" && tab.Station === "3,5", JSON.stringify(tab));
+    g.pruefe("Tabelle: Zeile mit einer gefüllten Zelle beendet sie nicht (Nr. 18), ihr Wert erscheint (Nr. 19)", tab.Fallnummer === "4711882,4711883" && tab.Zimmer === "12,14" && tab.Station === "3,5,4C", JSON.stringify(tab));
     await p.waitForTimeout(500); // Vorschau zu Ende zeichnen lassen, siehe BERICHT.md (schneller Wechsel zwischen PDFs)
     await laden("brief.pdf");
     const hinweise = await text("#hinweise");
@@ -183,13 +208,20 @@ export async function ausfuehren() {
       window.__werte = []; const b = document.getElementById("balken");
       new MutationObserver(() => window.__werte.push(b.value)).observe(b, { attributes: true });
     });
-    await p.setInputFiles("#dateiwahl", join(FIX, "gross.txt"));
+    // Über 2 MB: Prüfung in Stücken, mit laufendem Fortschritt
+    await p.setInputFiles("#dateiwahl", join(FIX, "sehr-gross.txt"));
     await p.waitForFunction(() => window.__werte.some((w) => w > 0 && w < 1), null, { timeout: 30_000 });
     const waehrend = await p.evaluate(() => window.__pause);
     g.pruefe("Seite bleibt während der Prüfung bedienbar, Fortschritt läuft", waehrend < 400, `längste Pause ${Math.round(waehrend)} ms`);
     await p.click("#abbrechen");
     await p.waitForTimeout(1500);
     g.pruefe("Abbrechen: kein Ergebnis mehr", await p.isHidden("#ergebnis") && await p.isHidden("#fortschritt"));
+    // Während der Prüfung umschalten: Das Ergebnis passt zum letzten Stand des Schalters
+    await p.setInputFiles("#dateiwahl", join(FIX, "gross.txt"));
+    await p.click(".schalter");
+    await p.waitForSelector("#ergebnis:not([hidden]):not([inert])", { timeout: 30_000 });
+    g.pruefe("Umschalten während der Prüfung", /^Person \(Patient/.test(await text(".art h3")), await text(".art h3"));
+    await p.click(".schalter");
     await laden("gross.txt");
     g.pruefe("fertig geprüft", /^33 Hinweise/.test(await text("#summe")), await text("#summe"));
     const letzte = p.locator(".wert", { hasText: "Ottokar Wiesengrund" });

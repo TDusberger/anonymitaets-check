@@ -2,6 +2,7 @@
 // Nummern gibt es nicht (Rufnummern aus den für Beispiele reservierten Bereichen der Bundesnetzagentur, E-Mail
 // unter example.org, IBAN aus der öffentlichen Beispielliste).
 // Aufruf: npm run testdateien
+import { erzeugen } from "./laufzeit.mjs";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -224,8 +225,10 @@ export async function testdateienErzeugen() {
   schreiben("windows1252.txt", Buffer.from(BRIEF, "latin1"));
   schreiben("notiz.md", `# Notiz\n\n- Rückruf bei **Herrn Konrad Ulmenhof**\n`);
   schreiben("harmlos.txt", HARMLOS);
+  schreiben("stufen.txt", "Unser Mieter Ottokar Wiesengrund zahlt nicht.\nRückfragen an Frau Petra Schmidt, Telefon 030 23125123.\nName: Konrad Ulmenhof\nEs grüßt Ottokar Wiesengrund.\n"); // alle drei Sicherheitsstufen
   schreiben("personen.csv", CSV);
   schreiben("gross.txt", gross());
+  schreiben("sehr-gross.txt", erzeugen("Fließtext", 5000));
   schreiben("leer.txt", "");
   schreiben("vollstaendig.docx", wordVoll());
   schreiben("viele.docx", wordViele());

@@ -1,4 +1,4 @@
-// Die 17 Fälle aus ERKENNUNG-RUECKMELDUNG.md mit dem Ergebnis von personendaten-erkennung 1.3.0. Alle Angaben sind erfunden.
+// Die 17 Fälle aus ERKENNUNG-RUECKMELDUNG.md mit dem Ergebnis von personendaten-erkennung ab 1.3.0 (Kontext Medizin). Alle Angaben sind erfunden.
 // Aufbau: [Nr., Text, erwartete Treffer als „TYP Wert“ in der Reihenfolge des Textes]
 export const FAELLE = [
   [1, "Name\tPersonalnummer\tFallnummer\nKlara Birkenfeld\t77123\t4711882", ["PATIENT Klara Birkenfeld", "PERSONALNUMMER 77123", "FALLNUMMER 4711882"]],
@@ -23,4 +23,6 @@ export const FAELLE = [
   [16, "Frau Holle ist ein Märchen.", ["PATIENT Holle"]], // kaum vermeidbar
   [17, "Name\tFoto\nHenrike Seefeld\t–", ["PATIENT Henrike Seefeld"]],
 ];
+/** Dieselben Treffer im allgemeinen Kontext: Personen sind keine Patienten. */
+export const allgemein = (soll) => soll.map((x) => x.replace(/^PATIENT /, "PERSON "));
 export const istTabelle = (text) => /[\t;]/.test(text);

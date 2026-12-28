@@ -37,6 +37,12 @@
       </ul>
       <p class="lokal"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 5 6v5c0 4.5 3 8.3 7 9.5 4-1.2 7-5 7-9.5V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></svg><span>Ihre Dateien verlassen den Rechner nicht.</span></p>
 
+      <div class="kontext">
+        <label class="schalter"><input id="medizinisch" type="checkbox" role="switch" autocomplete="off" aria-describedby="kontextHinweis" /><span>Medizinische Unterlagen</span></label>
+        <p id="kontextHinweis">Für Arztbriefe und Befunde: Personen gelten als Patienten, mehr Stationen werden erkannt.</p>
+        <p id="kontextStand" class="unsichtbar" role="status"></p>
+      </div>
+
       <aside class="grenzen" aria-label="Was die Prüfung kann und was nicht">
         <p><strong>Automatische Prüfung: Hinweise, keine Garantie.</strong> Sie kann Angaben übersehen und harmlose Stellen melden. Zusammenhänge erkennt sie nicht, etwa wer mit „der Patient aus Zimmer 3“ gemeint ist. Bitte lesen Sie die Datei immer selbst durch.</p>
       </aside>
@@ -51,6 +57,7 @@
       <section id="ergebnis" class="ergebnis" aria-labelledby="summe" hidden>
         <p id="dateiname" class="dateiname"></p>
         <h2 id="summe" tabindex="-1"></h2>
+        <p id="summeUnsicher" class="unsicher"></p>
         <p id="summeZusatz"></p>
         <p id="summeLuecken" class="luecken"></p>
         <ul id="hinweise" class="hinweise" aria-label="Hinweise zur Datei"></ul>
@@ -61,6 +68,11 @@
             <div id="filterbereich" role="group" aria-labelledby="filterTitel">
               <p id="filterTitel" class="filtertitel">Nach Art filtern</p>
               <div id="filter" class="filter"></div>
+            </div>
+            <div id="stufenbereich" role="group" aria-labelledby="stufenTitel" aria-describedby="stufenHinweis">
+              <p id="stufenTitel" class="filtertitel">Nach Sicherheit filtern</p>
+              <div id="filterStufe" class="filter"></div>
+              <p id="stufenHinweis" class="stufenhinweis">Die Stufe sagt, wie eindeutig die Stelle aussieht. Auch Unsicheres kann zutreffen, auch Sicheres falsch sein.</p>
             </div>
             <p id="stand" class="stand" role="status"></p>
             <div id="liste" class="liste"></div>

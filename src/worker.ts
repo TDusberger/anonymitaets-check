@@ -1,17 +1,17 @@
 // Web Worker: Dateien lesen (außer PDF) und Personendaten erkennen, damit die Seite bedienbar bleibt.
 import { ladeWoerterbuecher } from "personendaten-erkennung";
 import type { Format } from "./format/erkennen.ts";
-import { Lesefehler, type Inhalt, type Pruefung } from "./modell.ts";
+import { Lesefehler, type Inhalt, type Kontext, type Pruefung } from "./modell.ts";
 import { lesen, pruefen } from "./pruefen.ts";
 
 export type Auftrag =
-  | { art: "datei"; nr: number; format: Exclude<Format, "pdf">; name: string; bytes: Uint8Array }
-  | { art: "inhalt"; nr: number; name: string; inhalt: Inhalt }
+  | { art: "datei"; nr: number; format: Exclude<Format, "pdf">; name: string; kontext: Kontext; bytes: Uint8Array }
+  | { art: "inhalt"; nr: number; name: string; kontext: Kontext; inhalt: Inhalt }
   | { art: "abbrechen"; nr: number };
 export type Antwort =
   | { art: "bereit" }
   | { art: "ladefehler" }
-  | { art: "fortschritt"; nr: number; anteil: number }
+  | { art: "fortschritt"; nr: number; anteil?: number }
   | { art: "fertig"; nr: number; pruefung: Pruefung }
   | { art: "fehler"; nr: number; text: string };
 
@@ -27,7 +27,7 @@ addEventListener("message", async ({ data }: MessageEvent<Auftrag>) => {
   if (data.art === "abbrechen") return;
   try {
     const inhalt = data.art === "inhalt" ? data.inhalt : lesen(data.format, data.name, data.bytes);
-    const pruefung = await pruefen(inhalt, data.name, (anteil) => senden({ art: "fortschritt", nr, anteil }), () => aktuell === nr);
+    const pruefung = await pruefen(inhalt, data.name, data.kontext, (anteil) => senden({ art: "fortschritt", nr, anteil }), () => aktuell === nr);
     if (pruefung) senden({ art: "fertig", nr, pruefung });
   } catch (e) {
     if (!(e instanceof Lesefehler)) console.error(e);

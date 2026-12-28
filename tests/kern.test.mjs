@@ -5,14 +5,19 @@ import { erkennen, fundstelle } from "../src/erkennung.ts";
 import { alsCsv, alsText } from "../src/export.ts";
 import { formatErkennen } from "../src/format/erkennen.ts";
 import { textDekodieren, trennzeichen } from "../src/format/text.ts";
-import { lesen, pruefen } from "../src/pruefen.ts";
+import { lesen, pruefen as pruefenMit } from "../src/pruefen.ts";
 import { bilderFinden } from "../src/format/pdfbilder.ts";
-import { ARTEN, inhaltUngeprueft, NICHTS, zusammenfassung } from "../src/texte.ts";
-import { ERSETZ_TYPEN } from "personendaten-erkennung";
+import { ARTEN, arten, inhaltUngeprueft, NICHTS, reihenfolge, STUFEN, stufenRang, zusammenfassung } from "../src/texte.ts";
+import { ERSETZ_TYPEN, SICHERHEITEN } from "personendaten-erkennung";
 import { FIX, gruppe } from "./hilfen.mjs";
-import { FAELLE, istTabelle } from "./rueckmeldung.mjs";
+import { gruppieren } from "../src/liste.ts";
+import { inhaltVon } from "../src/modell.ts";
+import { allgemein, FAELLE, istTabelle } from "./rueckmeldung.mjs";
 import { wordAusText } from "./testdateien.mjs";
 
+// Wo nichts anderes steht, im Kontext Medizin geprüft (dort sind PATIENT und PERSON unterscheidbar)
+const pruefen = (inhalt, name, kontext = "medizin") => pruefenMit(inhalt, name, kontext);
+const utf8 = (t) => new TextEncoder().encode(t);
 const bytes = (n) => new Uint8Array(readFileSync(join(FIX, n)));
 const laden = (n) => { const b = bytes(n); return pruefen(lesen(formatErkennen(n, b.subarray(0, 1024)), n, b), n); };
 const luecken = (p) => p.ungeprueft.map((l) => `${l.ort}: ${inhaltUngeprueft(l)}`).join(" | ");
@@ -111,11 +116,21 @@ export async function ausfuehren() {
   const beginn = performance.now(), gross = await laden("gross.txt"), dauer = Math.round(performance.now() - beginn);
   hat(gross, "GEBURTSDATUM", "03.04.1949", "Zeile 1");
   g.pruefe("Name vom Anfang wird am Ende wiedererkannt", gross.treffer.some((t) => t.text === "Ottokar Wiesengrund" && t.block > 5000));
-  g.pruefe("Rufnummern über alle Stücke", gross.treffer.filter((t) => t.art === "TELEFON").length === 30);
+  g.pruefe("Rufnummern vollständig", gross.treffer.filter((t) => t.art === "TELEFON").length === 30);
   g.pruefe("600 KB unter 20 Sekunden", dauer < 20_000, `${dauer} ms`);
-  let schritte = 0;
-  const abbruch = await erkennen(gross.bloecke, () => schritte++, () => schritte < 2);
-  g.pruefe("Abbrechen zwischen zwei Stücken", abbruch === null && schritte === 2);
+  const meldungen = async (bloecke, bis = Infinity) => { const l = []; return { l, t: await erkennen(bloecke, "allgemein", (a) => l.push(a), () => l.length < bis) }; };
+  g.pruefe("bis 2 MB ein Aufruf je Dokument", ((x) => x.length === 1 && x[0] === undefined)((await meldungen(gross.bloecke)).l));
+  // Über 2 MB: Sitzung in Stücken. Die Tabelle liegt über der ersten Schnittstelle (1 MB) und darf nicht getrennt werden
+  const satz = "Der Verlauf ist unauffällig, die Werte sind stabil und der Plan wird fortgeschrieben.\n", zeilen = 2000;
+  const mitTabelle = "Protokoll für Herrn Ottokar Wiesengrund.\n" + satz.repeat(Math.floor(990_000 / satz.length)) + "\nName\tStation\tFallnummer\n"
+    + Array.from({ length: zeilen }, (_, i) => `Klara Birkenfeld\t${(i % 9) + 1}\t${4711000 + i}\n`).join("") + "\n" + satz.repeat(13_000) + "Zum Schluss hat Wiesengrund alles gelesen.\n";
+  const lange = lesen("text", "lang.txt", utf8(mitTabelle)), sitz = await meldungen(lange.bloecke);
+  g.pruefe("über 2 MB: Stücke mit Fortschritt", mitTabelle.length > 2_000_000 && sitz.l.length > 1 && sitz.l[0] === 0 && sitz.l.at(-1) < 1, sitz.l.join());
+  g.pruefe("Tabelle über der Schnittstelle bleibt ganz", sitz.t.filter((t) => t.art === "FALLNUMMER").length === zeilen, sitz.t.filter((t) => t.art === "FALLNUMMER").length);
+  g.pruefe("Nachname aus dem ersten Stück wird im letzten erkannt", sitz.t.at(-1).text === "Wiesengrund" && sitz.t.at(-1).art === "PERSON");
+  g.pruefe("Abbrechen zwischen zwei Stücken", (await meldungen(lange.bloecke, 2)).t === null);
+  const csvLang = lesen("text", "lang.csv", utf8("Name;Fallnummer;Bemerkung\n" + Array.from({ length: 2200 }, (_, i) => `Klara Birkenfeld;${4711000 + i};${"ohne Befund ".repeat(80)}\n`).join(""))), cl = await meldungen(csvLang.bloecke);
+  g.pruefe("CSV über 2 MB wird nie geteilt", cl.l.length === 1 && cl.t.filter((t) => t.art === "FALLNUMMER").length === 2200, cl.l.length);
   const lang = lesen("text", "lang.txt", new TextEncoder().encode("Wort ".repeat(10_000) + "Telefon: 030 23125123"));
   g.pruefe("Überlange Zeile wird geteilt", lang.bloecke.length === 3 && fundstelle(lang.bloecke[1], 0) === "Zeile 1 (Teil 2)");
 
@@ -147,12 +162,34 @@ export async function ausfuehren() {
   g.pruefe("keine Bezeichnung ohne Typ, keine doppelt", !fremd.length && new Set(Object.values(ARTEN)).size === Object.keys(ARTEN).length, fremd.join());
   g.pruefe("Bezeichnungen der Nummern", ARTEN.KONTONUMMER === "Kontonummer oder BLZ" && ARTEN.ADRESSE === "Straße, Postfach" && ARTEN.VORGANGSNUMMER === "Vorgangs-, Kunden- oder Rechnungsnummer");
 
+  g.abschnitt("Sicherheit");
+  g.pruefe("jede Stufe des Pakets hat eine Erklärung, sicher vor unsicher", Object.keys(STUFEN).join() === SICHERHEITEN.join() && Object.keys(STUFEN).join() === "sicher,wahrscheinlich,unsicher");
+  g.pruefe("jeder Treffer im Dokument hat eine Stufe, Metadaten keine", w.treffer.every((t) => (t.block < 0 ? t.sicherheit === undefined : SICHERHEITEN.includes(t.sicherheit))));
+  const st = await pruefen(lesen("text", "s.txt", utf8("Unser Mieter Ottokar Wiesengrund zahlt.\nVertreten durch Petra Schmidt.\nName: Konrad Ulmenhof")), "s.txt", "allgemein");
+  const [grp] = gruppieren(st.treffer, "allgemein"), folge = grp.werte.map((x) => x[0].sicherheit);
+  g.pruefe("in der Gruppe sicher vor unsicher", grp.art === "PERSON" && folge.length === 3 && folge[0] === "sicher" && folge[2] === "unsicher" && folge.every((x, i) => !i || stufenRang(folge[i - 1]) <= stufenRang(x)), folge.join());
+  const nu = st.treffer.filter((t) => t.sicherheit === "unsicher").length;
+  g.pruefe("Zusammenfassung nennt die Zahl", nu > 0 && zusammenfassung(st).unsicher === `Davon ${nu} unsicher – bitte besonders prüfen.` && zusammenfassung({ ...st, treffer: st.treffer.filter((t) => t.sicherheit !== "unsicher") }).unsicher === "");
+  const sl = { datei: "s.txt", datum: new Date(2026, 11, 28), pruefung: st, abgehakt: new Set() }, sc = alsCsv(sl), sx = alsText(sl);
+  g.pruefe("Export mit Stufe, sicher vor unsicher", /"Person";"Konrad Ulmenhof";"Zeile 3";"sicher";""/.test(sc) && sc.indexOf("Konrad") < sc.indexOf("Ottokar") && sx.includes("- Ottokar Wiesengrund | Zeile 1 | unsicher") && sx.includes(zusammenfassung(st).unsicher));
+
+  g.abschnitt("Kontext");
+  const brief2 = await pruefen(lesen("text", "b.txt", bytes("brief.txt")), "b.txt", "allgemein");
+  hat(brief2, "PERSON", "Ludwig Brandstätter", "Zeile 3");
+  const wieder = await pruefen(inhaltVon(brief2), "b.txt", "medizin");
+  hat(wieder, "PATIENT", "Ludwig Brandstätter", "Zeile 3");
+  g.pruefe("erneute Prüfung: Dateiname nicht doppelt, Kontext vermerkt", wieder.bloecke.length === brief2.bloecke.length && wieder.kontext === "medizin" && brief2.kontext === "allgemein");
+  g.pruefe("Bezeichnungen", arten("allgemein").PERSON === "Person" && arten("medizin").PATIENT === "Person (Patient, Betroffene)" && alsText({ ...sl, pruefung: brief2 }).includes("\r\nPerson (") && reihenfolge("allgemein")[0] === "PERSON" && reihenfolge("medizin")[0] === "PATIENT");
+  g.pruefe("in beiden Kontexten jede Art einmal und eindeutig benannt", ["allgemein", "medizin"].every((k) => new Set(reihenfolge(k)).size === ERSETZ_TYPEN.length + 1 && new Set(Object.values(arten(k))).size === ERSETZ_TYPEN.length + 1));
+
   g.abschnitt("Fälle aus ERKENNUNG-RUECKMELDUNG.md");
   for (const [nr, text, soll] of FAELLE) {
     const roh = new TextEncoder().encode(text), falsch = [];
     for (const [f, n, b] of [["text", "x.txt", roh], ...(istTabelle(text) ? [["text", "x.csv", roh]] : []), ["word", "x.docx", wordAusText(text)]]) {
-      const ist = (await pruefen(lesen(f, n, b), n)).treffer.filter((t) => t.art !== "METADATEN").map((t) => `${t.art} ${t.text}`);
-      if (ist.join("|") !== soll.join("|")) falsch.push(`${n}: ${ist.join(" | ") || "nichts"}`);
+      for (const [k, erwartet] of [["medizin", soll], ["allgemein", allgemein(soll)]]) {
+        const ist = (await pruefen(lesen(f, n, b), n, k)).treffer.filter((t) => t.art !== "METADATEN").map((t) => `${t.art} ${t.text}`);
+        if (ist.join("|") !== erwartet.join("|")) falsch.push(`${n} (${k}): ${ist.join(" | ") || "nichts"}`);
+      }
     }
     g.pruefe(`Nr. ${nr}: ${text.replace(/\t/g, "⇥").replace(/\n/g, "⏎")}`, !falsch.length, falsch.join("; "));
   }
@@ -171,6 +208,14 @@ export async function ausfuehren() {
     g.pruefe(`${n}: leere Zellen bleiben leer, kein Platzhalter`, p.bloecke.every((x) => !x.text.includes("–")) && p.bloecke.some((x) => x.text === "\t4\t"));
   }
 
+  // Nr. 19: einziger Wert unter einem Tab-Kopf, ohne Tabulatoren (wie aus PDF)
+  const kopf19 = "Name\tStation\tZimmer\tFallnummer\tTelefon\nKlara Birkenfeld\t3\t12\t4711882\t030 23125123\n";
+  for (const [wert, art, stufe] of [["4C", "STATION", "unsicher"], ["17", "VORGANGSNUMMER", "unsicher"], ["4711999", "VORGANGSNUMMER", "unsicher"], ["030 23125999", "TELEFON", "unsicher"], ["Ottokar Wiesengrund", "PATIENT", "unsicher"], ["Seefeld", "PATIENT", "unsicher"]]) {
+    const p = await pruefen(lesen("text", "x.txt", utf8(`${kopf19}${wert}\nKonrad Ulmenhof\t5\t14\t4711883\t030 23125124`)), "x.txt");
+    const [t, ...rest] = p.treffer.filter((x) => x.block === 2);
+    g.pruefe(`Nr. 19: „${wert}“ allein in der Zeile wird gemeldet`, t?.text === wert && t.art === art && t.sicherheit === stufe && !rest.length && p.treffer.some((x) => x.art === "FALLNUMMER" && x.text === "4711883"), t && `${t.art}, ${t.sicherheit}`);
+  }
+
   g.abschnitt("Zusammenfassung");
   const leer = await laden("harmlos.txt");
   // Nachgebaute Prüfung: „M“ = versteckte Angabe, sonst Treffer im Text
@@ -185,13 +230,13 @@ export async function ausfuehren() {
   g.abschnitt("Export");
   const liste = { datei: "vollstaendig.docx", datum: new Date(2026, 11, 27, 16, 30), pruefung: w, abgehakt: new Set([w.treffer[0]]) };
   const c = alsCsv(liste), t = alsText(liste);
-  g.pruefe("CSV: Kennung, Kopfzeile, alle Treffer", c.startsWith('\uFEFF"Datei";"Geprüft am";"Art";"Treffer";"Fundstelle";"Bewertung"\r\n') && c.trimEnd().split("\r\n").length === w.treffer.length + 3);
-  g.pruefe("CSV: Datei, Datum, Treffer, Fundstelle", c.includes('"vollstaendig.docx";"27.12.2026, 16:30";"Telefon";"030 23125789";"Kommentar 1";""'));
-  g.pruefe("CSV: Abgehaktes gekennzeichnet", c.includes('"Ludwig Brandstätter";"Absatz 1";"kein Personenbezug"'));
+  g.pruefe("CSV: Kennung, Kopfzeile, alle Treffer", c.startsWith('\uFEFF"Datei";"Geprüft am";"Art";"Treffer";"Fundstelle";"Sicherheit";"Bewertung"\r\n') && c.trimEnd().split("\r\n").length === w.treffer.length + 3);
+  g.pruefe("CSV: Datei, Datum, Treffer, Fundstelle", c.includes('"vollstaendig.docx";"27.12.2026, 16:30";"Telefon";"030 23125789";"Kommentar 1";"sicher";""'));
+  g.pruefe("CSV: Abgehaktes gekennzeichnet", c.includes('"Ludwig Brandstätter";"Absatz 1";"wahrscheinlich";"kein Personenbezug"'));
   const boese = alsCsv({ ...liste, pruefung: { ...w, treffer: [{ ...w.treffer[0], text: '=HYPERLINK("x")' }] } });
   g.pruefe("CSV: keine Formeln, Anführungszeichen verdoppelt", boese.includes(`"'=HYPERLINK(""x"")"`));
   g.pruefe("Text: Datei, Datum, Treffer, Fundstelle", ["vollstaendig.docx", "27.12.2026, 16:30", "- Mathilde Hasenbein | Absatz 2, gelöschter Text"].every((x) => t.includes(x)));
-  g.pruefe("beide: nicht Geprüftes mit Fundstelle", c.includes('"Nicht geprüft";"1 Bild";"Ohne feste Stelle";""') && t.includes("- Ohne feste Stelle: 1 Bild – Inhalt wird nicht geprüft"));
+  g.pruefe("beide: nicht Geprüftes mit Fundstelle", c.includes('"Nicht geprüft";"1 Bild";"Ohne feste Stelle";"";""') && t.includes("- Ohne feste Stelle: 1 Bild – Inhalt wird nicht geprüft"));
   g.pruefe("beide: Hinweis auf personenbezogene Daten in der Liste", [c, t].every((x) => x.includes("Die Liste enthält selbst personenbezogene Daten.")));
   const konto = await pruefen(lesen("text", "k.txt", new TextEncoder().encode("Konto 532013000, BLZ 37040044\nKundennummer 4711882")), "k.txt");
   const kl = { datei: "k.txt", datum: new Date(2026, 11, 28), pruefung: konto, abgehakt: new Set() };

@@ -39,7 +39,7 @@ export async function ausfuehren() {
         r.main === 960 && r.titel === "40px" && r.h1?.[0] === 184 && r.h1?.[1] === 100 && r.fussHoehe <= 60, JSON.stringify(r));
       if (breite === 375) g.pruefe("375 px: Seitenrand 16 px", r.h1?.[0] === 16, JSON.stringify(r.h1));
       g.pruefe(`${breite} px: heller Grund auch bei dunklem System`, await p.evaluate(() => getComputedStyle(document.body).backgroundColor) === "rgb(242, 243, 242)");
-      for (const [was, datei] of [["viele", "viele.docx"], ["voll", "vollstaendig.docx"], ["pdf", "brief.pdf"], ["ungeprueft", "bilder.pdf"], ["teile", "ungeprueft.docx"], ["bild", "foto.jpg"], ["fehler", "leer.txt"]]) {
+      for (const [was, datei] of [["viele", "viele.docx"], ["stufen", "stufen.txt"], ["voll", "vollstaendig.docx"], ["pdf", "brief.pdf"], ["ungeprueft", "bilder.pdf"], ["teile", "ungeprueft.docx"], ["bild", "foto.jpg"], ["fehler", "leer.txt"]]) {
         await p.setInputFiles("#dateiwahl", join(FIX, datei));
         await p.waitForFunction(() => document.getElementById("fortschritt").hidden, null, { timeout: 60_000 });
         if (was === "pdf") await p.waitForSelector(".blatt canvas");

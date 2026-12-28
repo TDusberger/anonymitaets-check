@@ -1,5 +1,5 @@
 // Gemeinsames Datenmodell. Ohne Browser-Abhängigkeit (läuft auch in Node, siehe tests/).
-import type { ErsetzTyp } from "personendaten-erkennung";
+import type { ErsetzTyp, Sicherheit } from "personendaten-erkennung";
 
 /** Woher ein Textstück stammt. */
 export type Bereich =
@@ -35,6 +35,9 @@ export interface Block {
 /** Art eines Treffers: Typ aus personendaten-erkennung oder „METADATEN“ für versteckte Angaben. */
 export type Art = ErsetzTyp | "METADATEN";
 
+/** Art der Unterlagen, wie das Paket sie unterscheidet: bestimmt, ob Personen als Patienten gelten. */
+export type Kontext = "allgemein" | "medizin";
+
 export interface Treffer {
   art: Art;
   text: string;
@@ -45,6 +48,8 @@ export interface Treffer {
   /** Vollständige Fundstelle. */
   ort: string;
   begruendung: string;
+  /** Sicherheitsstufe des Pakets; fehlt bei versteckten Angaben. */
+  sicherheit?: Sicherheit;
   geloescht?: boolean;
   ausgeblendet?: boolean;
 }
@@ -87,10 +92,16 @@ export interface Inhalt {
 
 export interface Pruefung extends Inhalt {
   treffer: Treffer[];
+  kontext: Kontext;
 }
 
 /** Ob die Datei selbst Text enthält (der Dateiname zählt nicht). */
 export const hatText = (p: { bloecke: Block[] }) => p.bloecke.some((b) => b.bereich !== "dateiname");
+
+/** Der gelesene Inhalt einer Prüfung, um ihn mit anderem Kontext noch einmal zu prüfen. */
+export function inhaltVon({ format, bloecke, meta, hinweise, ungeprueft }: Pruefung): Inhalt {
+  return { format, bloecke: bloecke.filter((b) => b.bereich !== "dateiname"), meta, hinweise, ungeprueft };
+}
 
 /** Fehler mit einer Meldung, die so angezeigt wird. */
 export class Lesefehler extends Error {}

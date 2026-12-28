@@ -9,10 +9,11 @@ Alles läuft im Browser: kein Upload, kein Server-Code, kein Tracking, keine ges
 ## Bedienung
 
 1. Datei auswählen oder in das Feld ziehen, bis 100 MB.
-2. Oben steht, wie viele Hinweise in wie vielen Arten gefunden wurden. Darunter steht, was nicht geprüft werden konnte, zum Beispiel Bilder.
-3. Die Liste ist nach Art gegliedert und lässt sich filtern. Gleiche Werte sind zusammengefasst („3×“) und aufklappbar. Ein Klick auf einen Treffer zeigt die Stelle in der Vorschau.
-4. Mit **kein Personenbezug** haken Sie Treffer ab. Das gilt nur, solange die Datei geöffnet ist.
-5. Die Liste lässt sich als CSV oder Text speichern. **Sie enthält selbst personenbezogene Daten.**
+2. Bei Arztbriefen, Befunden und ähnlichen Texten **Medizinische Unterlagen** einschalten, vor oder nach der Wahl der Datei. Personen gelten dann als Patienten, und mehr Stationen werden erkannt.
+3. Oben steht, wie viele Hinweise in wie vielen Arten gefunden wurden und wie viele davon unsicher sind. Darunter steht, was nicht geprüft werden konnte, zum Beispiel Bilder.
+4. Die Liste ist nach Art gegliedert und lässt sich nach Art und Sicherheit filtern. Jeder Treffer im Text ist als sicher, wahrscheinlich oder unsicher gekennzeichnet; auch Unsicheres kann zutreffen. Gleiche Werte sind zusammengefasst („3×“) und aufklappbar. Ein Klick auf einen Treffer zeigt die Stelle in der Vorschau.
+5. Mit **kein Personenbezug** haken Sie Treffer ab. Das gilt nur, solange die Datei geöffnet ist.
+6. Die Liste lässt sich als CSV oder Text speichern. **Sie enthält selbst personenbezogene Daten.**
 
 ## Was geprüft wird
 
@@ -36,6 +37,7 @@ npm install
 npm run dev          # Entwicklungsserver
 npm run build        # Typprüfung, Build und Prüfung von dist/
 npm test             # Build und alle Tests; eine Gruppe allein: node tests/alle.mjs kern
+node tests/laufzeit.mjs  # misst die Laufzeit mit 400 KB, 2 MB und 5 MB
 npm run testdateien  # erzeugt die Testdateien in tests/.tmp/testdateien
 ```
 

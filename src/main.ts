@@ -1,13 +1,14 @@
 // Ablauf der Seite: Datei annehmen, prüfen lassen, Ergebnis zeigen. Dateien bleiben im Speicher dieser Seite.
+import type { Sicherheit } from "personendaten-erkennung";
 import "./style.css";
 import { el, hole } from "./dom.ts";
 import { alsCsv, alsText, herunterladen, type Liste } from "./export.ts";
 import { formatErkennen, type Format } from "./format/erkennen.ts";
 import { pdfLesen, pdfOeffnen, pdfWorkerStarten, type PDFDocumentProxy } from "./format/pdf.ts";
 import { kopfStarten } from "./gemeinsam/kopf/kopf-verhalten.ts";
-import { gruppieren, listeZeigen, type Gruppe } from "./liste.ts";
-import { Lesefehler, type Pruefung, type Treffer } from "./modell.ts";
-import { ARTEN, LADEFEHLER, lueckenZahl, UNGEPRUEFT, zusammenfassung } from "./texte.ts";
+import { gruppieren, listeZeigen, type Filter, type Gruppe } from "./liste.ts";
+import { inhaltVon, Lesefehler, type Kontext, type Pruefung, type Treffer } from "./modell.ts";
+import { arten, LADEFEHLER, lueckenZahl, STUFEN, UNGEPRUEFT, zusammenfassung } from "./texte.ts";
 import { Vorschau } from "./vorschau.ts";
 import type { Antwort, Auftrag } from "./worker.ts";
 
@@ -17,12 +18,14 @@ kopfStarten();
 const abgehakt = new Set<Treffer>();
 const vorschau = new Vorschau(hole("vorschau"), abgehakt);
 const ablage = hole("ablage"), dateiwahl = hole<HTMLInputElement>("dateiwahl");
+const medizinisch = hole<HTMLInputElement>("medizinisch");
 const balken = hole<HTMLProgressElement>("balken");
 
 interface Sitzung { nr: number; datei: File; format: Format; pdf: PDFDocumentProxy | null; pruefung?: Pruefung; datum: Date }
 let sitzung: Sitzung | null = null;
 let zaehler = 0;
-let filter = new Set<Gruppe>();
+let filter: Filter = { arten: new Set(), stufen: new Set() };
+const kontext = (): Kontext => (medizinisch.checked ? "medizin" : "allgemein");
 let haekchenNachfuehren = () => {};
 
 // ---------- Worker ----------
@@ -34,12 +37,42 @@ worker.addEventListener("message", ({ data: a }: MessageEvent<Antwort>) => {
   if (a.art === "bereit") { ladefehler = false; document.documentElement.dataset.bereit = ""; return; }
   if (a.art === "ladefehler") { ladefehler = true; if (sitzung && !sitzung.pruefung) fehler(LADEFEHLER); return; }
   if (a.nr !== sitzung?.nr) return;
-  if (a.art === "fortschritt") fortschritt("Personendaten werden gesucht …", sitzung.pdf ? 0.5 + a.anteil / 2 : a.anteil);
+  if (a.art === "fortschritt") fortschritt("Personendaten werden gesucht …", a.anteil !== undefined && sitzung.pdf && !sitzung.pruefung ? 0.5 + a.anteil / 2 : a.anteil);
   else if (a.art === "fehler") fehler(ladefehler ? LADEFEHLER : a.text);
-  else { sitzung.pruefung = a.pruefung; ergebnis(); }
+  else {
+    const vorige = sitzung.pruefung;
+    sitzung.pruefung = a.pruefung;
+    if (a.pruefung.kontext !== kontext()) neuPruefen(); // während der Prüfung umgeschaltet
+    else if (vorige) ergebnisNeu(vorige);
+    else ergebnis();
+  }
 });
 // Der pdf.js-Worker wird wie die Wortlisten vorab geladen; danach braucht die Seite kein Netz mehr
 pdfWorkerStarten();
+
+// ---------- Schalter „Medizinische Unterlagen“ ----------
+// Der gelesene Inhalt geht noch einmal an den Worker; die Datei selbst wird nicht neu gelesen. Nichts wird gespeichert.
+medizinisch.addEventListener("change", () => { if (sitzung?.pruefung && hole("fehler").hidden) neuPruefen(); });
+
+function neuPruefen(): void {
+  const s = sitzung!;
+  s.nr = ++zaehler;
+  hole("ergebnis").inert = true;
+  fortschritt("Personendaten werden neu gesucht …");
+  beauftragen({ art: "inhalt", nr: s.nr, name: s.datei.name, kontext: kontext(), inhalt: inhaltVon(s.pruefung!) });
+}
+
+/** Ergebnis nach dem Umschalten: Häkchen, Filter und Vorschauseite bleiben, soweit es sie noch gibt. */
+function ergebnisNeu(vorige: Pruefung): void {
+  const p = sitzung!.pruefung!, stelle = (t: Treffer) => `${t.block}/${t.start}/${t.ende}/${t.block < 0 ? t.ort + t.text : ""}`;
+  const haken = new Set(vorige.treffer.filter((t) => abgehakt.has(t)).map(stelle));
+  abgehakt.clear();
+  for (const t of p.treffer) if (haken.has(stelle(t))) abgehakt.add(t);
+  filter.arten = new Set([...filter.arten].filter((a) => a === "UNGEPRUEFT" || p.treffer.some((t) => t.art === a)));
+  filter.stufen = new Set([...filter.stufen].filter((x) => p.treffer.some((t) => t.sicherheit === x)));
+  ergebnis(true);
+  hole("kontextStand").textContent = `Neu geprüft: ${hole("summe").textContent}`;
+}
 
 // ---------- Datei annehmen ----------
 dateiwahl.addEventListener("change", () => {
@@ -70,7 +103,9 @@ function schliessen(): void {
   void sitzung?.pdf?.loadingTask.destroy().catch(() => {});
   sitzung = null;
   abgehakt.clear();
-  filter = new Set();
+  filter = { arten: new Set(), stufen: new Set() };
+  hole("ergebnis").inert = false;
+  hole("kontextStand").textContent = "";
   vorschau.leeren();
   hole("liste").replaceChildren();
   for (const id of ["ergebnis", "fortschritt", "fehler"]) hole(id).hidden = true;
@@ -105,12 +140,12 @@ async function pruefen(datei: File): Promise<void> {
     s.format = formatErkennen(datei.name, kopf);
     const bytes = new Uint8Array(await datei.arrayBuffer());
     if (!gilt()) return;
-    if (s.format !== "pdf") return beauftragen({ art: "datei", nr, format: s.format, name: datei.name, bytes }, [bytes.buffer]);
+    if (s.format !== "pdf") return beauftragen({ art: "datei", nr, format: s.format, name: datei.name, kontext: kontext(), bytes }, [bytes.buffer]);
     const pdf = await pdfOeffnen(bytes);
     if (!gilt()) return void pdf.loadingTask.destroy();
     s.pdf = pdf;
     const inhalt = await pdfLesen(pdf, (seite, von) => fortschritt("Der Text der Seiten wird gelesen …", (seite - 1) / von / 2), gilt);
-    if (inhalt) beauftragen({ art: "inhalt", nr, name: datei.name, inhalt });
+    if (inhalt) beauftragen({ art: "inhalt", nr, name: datei.name, kontext: kontext(), inhalt });
   } catch (e) {
     if (!gilt()) return;
     if (!(e instanceof Lesefehler)) console.error(e);
@@ -119,13 +154,16 @@ async function pruefen(datei: File): Promise<void> {
 }
 
 // ---------- Ergebnis ----------
-function ergebnis(): void {
+function ergebnis(neu = false): void {
   const s = sitzung!, p = s.pruefung!;
   hole("fortschritt").hidden = true;
   hole("ergebnis").hidden = false;
+  hole("ergebnis").inert = false;
   const z = zusammenfassung(p);
   dateinameZeigen();
   hole("summe").textContent = z.titel;
+  hole("summeUnsicher").textContent = z.unsicher;
+  hole("summeUnsicher").hidden = !z.unsicher;
   hole("summeZusatz").textContent = z.zusatz;
   hole("summeZusatz").hidden = !z.zusatz;
   hole("summeLuecken").textContent = z.luecken;
@@ -136,10 +174,12 @@ function ergebnis(): void {
   filterZeigen();
   listeNeu();
   standZeigen();
-  hole("summe").focus({ preventScroll: true });
-  hole("ergebnis").scrollIntoView({ block: "start" });
+  if (!neu) {
+    hole("summe").focus({ preventScroll: true });
+    hole("ergebnis").scrollIntoView({ block: "start" });
+  }
   const bild = s.format === "jpeg" || s.format === "png" || s.format === "heic";
-  void vorschau.laden(p, s.pdf, bild ? s.datei : null);
+  void vorschau.laden(p, s.pdf, bild ? s.datei : null, neu);
 }
 
 /** Dateiname über der Zusammenfassung, Treffer darin markiert. */
@@ -155,30 +195,40 @@ function dateinameZeigen(aktiv?: Treffer): void {
   hole("dateiname").replaceChildren(...teile, text.slice(pos), ` · ${p.format}`);
 }
 
-function filterZeigen(): void {
-  const p = sitzung!.pruefung!, gruppen = gruppieren(p.treffer);
-  const knoepfe = new Map<Gruppe | "", HTMLButtonElement>();
-  const stand = () => { for (const [a, k] of knoepfe) k.setAttribute("aria-pressed", String(a ? filter.has(a) : !filter.size)); };
-  const knopf = (art: Gruppe | "", text: string, n: number) => {
-    const k = el("button", { type: "button", class: "chip", onclick: () => {
-      if (!art) filter.clear();
-      else if (!filter.delete(art)) filter.add(art);
+/** Eine Reihe Filterknöpfe; nichts gewählt = „Alle“. */
+function filterReihe<T extends string>(ziel: HTMLElement, gewaehlt: Set<T>, alle: [text: string, n: number], eintraege: [wert: T, text: string, n: number, titel?: string][]): void {
+  const knoepfe = new Map<T | "", HTMLButtonElement>();
+  const stand = () => { for (const [a, k] of knoepfe) k.setAttribute("aria-pressed", String(a ? gewaehlt.has(a) : !gewaehlt.size)); };
+  const knopf = (wert: T | "", text: string, n: number, titel = "") => {
+    const k = el("button", { type: "button", class: "chip", title: titel || false, onclick: () => {
+      if (!wert) gewaehlt.clear();
+      else if (!gewaehlt.delete(wert)) gewaehlt.add(wert);
       stand();
       listeNeu();
     } }, text, " ", el("span", { class: "anzahl" }, String(n)));
-    knoepfe.set(art, k);
+    knoepfe.set(wert, k);
     return k;
   };
-  hole("filter").replaceChildren(knopf("", "Alle", p.treffer.length), ...gruppen.map((g) => knopf(g.art, ARTEN[g.art], g.anzahl)),
-    ...(p.ungeprueft.length ? [knopf("UNGEPRUEFT", UNGEPRUEFT, lueckenZahl(p.ungeprueft))] : []));
-  hole("filterbereich").hidden = gruppen.length + (p.ungeprueft.length ? 1 : 0) < 2;
+  ziel.replaceChildren(knopf("", ...alle), ...eintraege.map((e) => knopf(...e)));
+  ziel.parentElement!.hidden = eintraege.length < 2;
   stand();
+}
+
+function filterZeigen(): void {
+  const p = sitzung!.pruefung!, namen = arten(p.kontext);
+  filterReihe<Gruppe>(hole("filter"), filter.arten, ["Alle", p.treffer.length], [
+    ...gruppieren(p.treffer, p.kontext).map((g): [Gruppe, string, number] => [g.art, namen[g.art], g.anzahl]),
+    ...(p.ungeprueft.length ? [["UNGEPRUEFT", UNGEPRUEFT, lueckenZahl(p.ungeprueft)] as [Gruppe, string, number]] : []),
+  ]);
+  const mitStufe = p.treffer.filter((t) => t.sicherheit);
+  filterReihe<Sicherheit>(hole("filterStufe"), filter.stufen, ["Alle", mitStufe.length], (Object.keys(STUFEN) as Sicherheit[])
+    .map((x): [Sicherheit, string, number, string] => [x, x, mitStufe.filter((t) => t.sicherheit === x).length, STUFEN[x]]).filter(([, , n]) => n));
 }
 
 function listeNeu(): void {
   const p = sitzung!.pruefung!;
   haekchenNachfuehren = listeZeigen(hole("liste"), p.treffer, p.ungeprueft, filter, {
-    bloecke: p.bloecke, abgehakt,
+    kontext: p.kontext, bloecke: p.bloecke, abgehakt,
     zeigen: (t) => {
       const imNamen = "art" in t && p.bloecke[t.block]?.bereich === "dateiname";
       dateinameZeigen(imNamen ? t : undefined);

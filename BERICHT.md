@@ -1,47 +1,59 @@
-# Bericht: Anonymitäts-Check, Auftrag 04 (28.12.2026)
+# Bericht: Anonymitäts-Check, Auftrag 05 (28.12.2026)
 
-Das Werkzeug läuft mit personendaten-erkennung v1.3.1, 284 von 284 Prüfungen bestanden. Die Lücke bei leeren Tabellenzellen (Nr. 18) ist in CSV, Word, .txt und .md geschlossen. In PDF-Tabellen fehlen Werte aus halbleeren Zeilen weiterhin (Nr. 19). Nichts ist committet, am Paket wurde nichts geändert.
+Das Werkzeug läuft mit personendaten-erkennung v1.4.0, 319 von 319 Prüfungen bestanden. Sicherheitsstufen, der Schalter „Medizinische Unterlagen“ und die Prüfung in einem Aufruf sind umgesetzt. Nr. 19 ist erledigt. Nichts ist committet, am Paket wurde nichts geändert.
 
 ## Umgesetzt
 
-**1. Paket.** `package.json`, `package-lock.json` und die installierte Fassung stehen auf v1.3.1 (Commit `04f76c1`, gleich dem Tag). Ein neuer Test vergleicht alle drei. Wird künftig nur `package.json` geändert, schlägt er an. Neue Wortlisten oder Lizenzen bringt v1.3.1 nicht mit.
+**1. Paket.** `package.json`, `package-lock.json` und die installierte Fassung stehen auf v1.4.0 (Commit `471cd77`, gleich dem Tag). Der Versionstest ist angepasst. Neue Wortlisten oder Lizenzen gibt es nicht.
 
-**2. Platzhalter entfernt.** Das „–“ für leere Zellen ist in CSV und Word weg. Nr. 18 ist ein fester Test für CSV, Word, .txt und .md, jeweils mit Fundstelle.
+**2. Sicherheit.**
+- Jeder Treffer im Dokument trägt ein Etikett, „unsicher“ ist deutlich gelb. In jeder Gruppe stehen sichere Werte vor unsicheren.
+- Ein zweiter Filter wählt nach Stufe und lässt sich mit dem Filter nach Art verbinden. Ohne Filter ist alles zu sehen.
+- Unter der Trefferzahl steht zum Beispiel „Davon 4 unsicher – bitte besonders prüfen.“
+- CSV und Text enthalten die Stufe. In der CSV steht die Spalte „Sicherheit“ vor „Bewertung“.
+- Kommt ein Wert mehrfach vor, zeigt die Zeile die sicherste Stufe, aufgeklappt hat jede Stelle ihre eigene.
+- Versteckte Angaben (Metadaten) und „Nicht geprüft“ haben keine Stufe. Bei gewähltem Stufenfilter erscheinen sie deshalb nicht.
 
-**3. Grenze bei PDF.** Die Zeilen nach einer halbleeren Zeile stimmen jetzt, das prüft ein neuer Test mit einer Tabellen-PDF. Der Wert in der halbleeren Zeile selbst fehlt dagegen oft ganz:
+**3. Kontext.**
+- Der Schalter steht unter dem Dateifeld und ist beim Öffnen der Seite aus. Er wird nicht gespeichert.
+- Umschalten prüft neu, ohne die Datei neu zu lesen. Häkchen, Filter und Seite der Vorschau bleiben erhalten.
+- Bezeichnungen: „Person“ im allgemeinen, „Person (Patient, Betroffene)“ im medizinischen Kontext. Nennt ein Text ausdrücklich eine „Patientin“, heißt die Art auch im allgemeinen Kontext „Person (Patient)“.
+- **Der Kontext ändert auch, was gefunden wird:** Stationen ohne das Wort „Station“ („auf der 3a“) erkennt das Paket nur im medizinischen Kontext. Darauf weist der Text am Schalter hin.
 
-| Einziger Wert der Zeile | Im Check |
-|---|---|
-| Station, Zimmer, Fall-, Personal-, Konto- oder Telefonnummer | **fehlt** |
-| Name mit unbekanntem Vornamen | **fehlt** |
-| Geburtsdatum | erscheint als „Datum“ |
-| Name mit bekanntem Vornamen | erscheint als „Person (andere)“ |
-| Nachname, der auch Ort ist | erscheint als „Ort“ |
-| Versichertennummer, E-Mail | richtig |
+**4. Ein Aufruf je Dokument.** Die Stückelung in 100 KB und die eigene Namens-Nachsuche sind entfernt. Weil 5 MB dichter Text über 5 s braucht, läuft Text über 2 MB als Sitzung des Pakets in Stücken von etwa 1 MB. Geteilt wird nur an Absatzenden, nie in Tabellen. Tests prüfen das mit einer Tabelle über der Schnittstelle und mit einer CSV über 2 MB.
 
-Sind mehrere Zellen gefüllt und eine leer, verrutschen in PDFs die Spalten: Die Werte erscheinen, teils mit falscher Art. Beides steht als Nr. 19 in [ERKENNUNG-RUECKMELDUNG.md](ERKENNUNG-RUECKMELDUNG.md), mit Vorschlägen für das Paket und für die Werkzeuge. Geprüft wurde mit selbst erzeugten PDFs.
+**5. Nr. 19.** Ein einzelner Wert unter einem Tabellenkopf wird jetzt immer gemeldet, meist als unsicher. Geprüft mit erzeugten PDFs in der Oberfläche, Einzelheiten in [ERKENNUNG-RUECKMELDUNG.md](ERKENNUNG-RUECKMELDUNG.md).
 
-**4. Rückmeldung.** Nr. 18 ist als erledigt markiert, Nr. 19 ist neu. Offen sind außerdem Nr. 16 („Frau Holle“, kaum vermeidbar) und die Wünsche für v1.4.0.
+## Laufzeit
+
+Gemessen in Edge auf diesem Rechner, von der Dateiwahl bis zum Ergebnis, mit erfundenem Text (`tests/laufzeit.mjs`):
+
+| Text | 400 KB | 2 MB | 5 MB |
+|---|---|---|---|
+| Fließtext mit wenigen Angaben | 0,5 s | 1,8 s | 3,6 s |
+| Dicht gefüllte Briefe (279.000 Treffer bei 5 MB) | 0,6 s | 2,7 s | 10,6 s |
+| CSV-Tabelle (491.000 Treffer bei 5 MB) | 1,0 s | 4,5 s | 13,6 s |
+
+- **Dichter Text über 2 MB** dauert trotz Sitzung länger als 5 s. Die Sitzung verkürzt die Zeit nicht, zeigt aber Fortschritt und lässt sich zwischendurch abbrechen.
+- **Tabellen** laufen immer in einem Aufruf. Der Balken zeigt dann keinen Anteil, und nach „Abbrechen“ rechnet der Worker noch zu Ende. Eine neue Datei wartet so lange.
+- **Grenze der Sitzung:** Wird ein Name erst in einem späteren Stück erkannt, fehlt er in früheren Stücken. Das betrifft nur Text über 2 MB.
+- **Bedienbarkeit:** Bei 5 MB stockt die Seite bei der Übergabe des Ergebnisses kurz, im Extremfall (CSV) 1,9 s.
 
 ## Testergebnisse
 
 | Gruppe | Ergebnis |
 |---|---|
-| Kern: Treffer, Fundstellen, Typen, Fälle der Rückmeldung, Export | 128 von 128 |
+| Kern: Treffer, Stufen, Kontext, Stücke, Fälle der Rückmeldung in beiden Kontexten, Export | 149 von 149 |
 | Build, CSP, Icons, Kopf-Modul, Fassung des Pakets | 10 von 10 |
-| Seite in Edge: Bedienung, PDF-Tabelle, Worker, keine Netzwerkzugriffe | 62 von 62 |
-| Ansicht bei 375, 768 und 1280 px, Kontrast AA | 84 von 84 |
+| Seite in Edge: Bedienung, Filter, Umschalten, Worker, keine Netzwerkzugriffe | 70 von 70 |
+| Ansicht bei 375, 768 und 1280 px, Kontrast AA | 90 von 90 |
+
+Damit die Fußzeile in der Startansicht bei 1280 × 800 sichtbar bleibt, ist das Dateifeld in niedrigen Fenstern (bis 860 px) etwas flacher und der Dauerhinweis etwas kleiner gesetzt.
 
 Weiterhin nicht getestet: von Microsoft Word selbst gespeicherte Dateien, echte iPhone-Fotos, Firefox, Safari, Screenreader.
 
-## Nebenbei gefunden, nicht behoben
-
-**Falsche Fehlermeldung bei schnellem Wechsel zwischen PDFs.** Wer unmittelbar nach dem Ergebnis die nächste PDF wählt, bekommt manchmal „Die Datei konnte nicht gelesen werden. Vielleicht ist sie beschädigt.“ Beim zweiten Versuch klappt es. Im Test trat das bei 20 bis 150 ms Abstand je einmal in acht Wechseln auf, bei 400 ms nicht.
-- **Ursache:** pdf.js schließt die vorige Datei noch, während die nächste schon geöffnet wird („PDFWorker.create - the worker is being destroyed“). `schliessen()` in `src/main.ts` wartet das Schließen nicht ab.
-- **Alter:** Der Fehler hängt nicht mit v1.3.1 zusammen, der betroffene Code ist unverändert. Der neue PDF-Test wartet deshalb eine halbe Sekunde.
-
 ## Offene Punkte
 
-1. Nr. 19: entscheiden, ob das Paket oder das Zusammensetzen des PDF-Textes (`pdftext.ts`, Kopie aus pdf-zu-bild) angepasst wird.
-2. Fehlermeldung bei schnellem PDF-Wechsel beheben.
-3. `npm audit` meldet wie bisher zwei Einträge („high“) zu `path-to-regexp`. Das Paket steckt nur im Testwerkzeug und wird nicht ausgeliefert.
+1. **Leere Zellen in PDF-Tabellen** (eigener Auftrag). Sind mehrere Zellen gefüllt und eine leer, verrutschen die Spalten. Die Werte erscheinen dann mit falscher Art und trotzdem als „sicher“, zum Beispiel eine Fallnummer als Zimmer.
+2. **Falsche Fehlermeldung beim Wechsel zwischen PDFs.** Wer nach einer PDF die nächste wählt, bekommt manchmal „Die Datei konnte nicht gelesen werden. Vielleicht ist sie beschädigt.“ Der vorige Bericht hielt das ab 400 ms Abstand für ausgeschlossen. Das stimmt nicht: Es trat jetzt bei 2 von 18 PDFs mit 600 ms Abstand auf. Ursache ist weiterhin, dass `schliessen()` in `src/main.ts` das Schließen der vorigen PDF nicht abwartet. Der Fehler ist älter als dieser Auftrag und nicht behoben. Auch die Tests können dadurch vereinzelt scheitern.
+3. **`npm audit`** meldet zwei Einträge („high“) im Testwerkzeug, das nicht ausgeliefert wird.

@@ -7,7 +7,7 @@ import { wordLesen } from "./format/word.ts";
 import { heicAngaben } from "./metadaten/heic.ts";
 import { jpegAngaben } from "./metadaten/jpeg.ts";
 import { pngAngaben } from "./metadaten/png.ts";
-import type { Block, Inhalt, MetaErgebnis, Pruefung } from "./modell.ts";
+import type { Block, Inhalt, Kontext, MetaErgebnis, Pruefung } from "./modell.ts";
 
 export const BILD_HINWEIS = "Bei Bildern werden nur die Metadaten geprüft. Was auf dem Bild zu sehen ist (Gesichter, Namensschilder, Text), wird nicht geprüft.";
 
@@ -31,12 +31,12 @@ export function dateinameBlock(name: string): Block {
 }
 
 /** Der Dateiname kommt zuletzt: Namen aus dem Dokument erkennt das Paket dann auch in ihm wieder. */
-export async function pruefen(gelesen: Inhalt, name: string, melden?: (anteil: number) => void, gilt?: () => boolean): Promise<Pruefung | null> {
+export async function pruefen(gelesen: Inhalt, name: string, kontext: Kontext, melden?: (anteil?: number) => void, gilt?: () => boolean): Promise<Pruefung | null> {
   const inhalt = { ...gelesen, bloecke: [...gelesen.bloecke, dateinameBlock(name)] };
-  const treffer = await erkennen(inhalt.bloecke, melden, gilt);
+  const treffer = await erkennen(inhalt.bloecke, kontext, melden, gilt);
   if (!treffer) return null;
   for (const m of inhalt.meta) {
     treffer.push({ art: "METADATEN", text: m.wert, block: -1, start: 0, ende: 0, ort: `Versteckte Angabe: ${m.titel}`, begruendung: m.hinweis ?? "" });
   }
-  return { ...inhalt, treffer };
+  return { ...inhalt, treffer, kontext };
 }

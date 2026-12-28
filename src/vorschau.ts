@@ -45,7 +45,7 @@ export class Vorschau {
     this.blaettern.hidden = true;
   }
 
-  async laden(p: Pruefung, pdf: PDFDocumentProxy | null, bild: Blob | null): Promise<void> {
+  async laden(p: Pruefung, pdf: PDFDocumentProxy | null, bild: Blob | null, seiteBehalten = false): Promise<void> {
     this.leeren();
     this.p = p;
     this.pdf = pdf;
@@ -59,7 +59,7 @@ export class Vorschau {
       n += b.text.length;
     });
     if (!pdf && !this.abschnitte.length) this.abschnitte.push([]);
-    await this.gehe(0);
+    await this.gehe(seiteBehalten ? this.seite : 0);
   }
 
   private get anzahl(): number { return this.pdf ? this.pdf.numPages : this.abschnitte.length; }
