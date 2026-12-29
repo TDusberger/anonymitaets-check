@@ -126,7 +126,16 @@ export async function ausfuehren() {
     g.abschnitt("PDF");
     await laden("tabelle.pdf");
     const tab = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll(".art")].map((a) => [a.querySelector("h3").firstChild.textContent, [...a.querySelectorAll(".werttext")].map((w) => w.textContent).join()])));
-    g.pruefe("Tabelle: Zeile mit einer gefüllten Zelle beendet sie nicht (Nr. 18), ihr Wert erscheint (Nr. 19)", tab.Fallnummer === "4711882,4711883" && tab.Zimmer === "12,14" && tab.Station === "3,5,4C", JSON.stringify(tab));
+    g.pruefe("Tabelle mit halbleeren Zeilen: jeder Wert unter seiner Spalte (Nr. 18 und 19)", tab.Fallnummer === "4711882,4711999,4711777,4711883" && tab.Zimmer === "12,17,14" && tab.Station === "3,4C,5" && tab.Person === "Klara Birkenfeld,Ottokar Wiesengrund,Konrad Ulmenhof", JSON.stringify(tab));
+    g.pruefe("alle sicher", await p.locator(".stufe").count() === 13 && await p.locator(".stufe--sicher").count() === 13, await p.locator(".stufe").allTextContents().then((l) => l.join()));
+    const lage19 = async (wert) => {
+      await p.locator(".wert").filter({ has: p.getByText(wert, { exact: true }).and(p.locator(".werttext")) }).locator(".sprung").click();
+      await p.waitForSelector(".pdfmarke.aktiv", { timeout: 15_000 });
+      return p.evaluate(() => { const m = document.querySelector(".pdfmarke.aktiv").getBoundingClientRect(), b = document.querySelector(".blatt canvas").getBoundingClientRect(); return [((m.left - b.left) / b.width) * 595, ((b.bottom - m.bottom) / b.height) * 842].map(Math.round); });
+    };
+    // Zellen stehen bei x = 60, 200, 300, 400 und Grundlinie 740 − 20 je Zeile
+    const [l1, l2] = [await lage19("4711999"), await lage19("17")];
+    g.pruefe("Klick markiert die richtige Zelle", Math.abs(l1[0] - 400) <= 3 && Math.abs(l1[1] - 680) <= 6 && Math.abs(l2[0] - 300) <= 3 && Math.abs(l2[1] - 660) <= 6, `${l1} ${l2}`);
     await laden("brief.pdf");
     const hinweise = await text("#hinweise");
     g.pruefe("Bildseite gemeldet, nur sie", hinweise.includes("Seite 2 enthält offenbar nur ein Bild – Bildinhalte werden in dieser Version nicht geprüft.") && !/Seite [13] enthält/.test(hinweise), hinweise);

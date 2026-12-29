@@ -1,6 +1,8 @@
-// Kopie aus dem Projekt pdf-zu-bild (src/schwaerzen/text.ts), unverändert bis auf diese Zeile.
+// Aus dem Projekt pdf-zu-bild (src/schwaerzen/text.ts, Commit aa802c1). Neu dazu: Tabellen mit leeren Zellen nach der
+// Spaltenerkennung aus anonymisierer (src/einlesen/zeilen.ts, Commit c8769e6), siehe spalten.ts.
 // Seitentext aus der Textebene des PDFs zusammensetzen und Textstellen auf Rechtecke abbilden.
 // Ohne DOM und ohne pdf.js-Import. Alle Koordinaten sind PDF-Seitenkoordinaten (Punkt, Ursprung unten links).
+import { leerzeichenZwischen, tabellenMitLage, type Wort } from "./spalten.ts";
 
 /** Der benutzte Teil eines Textelements aus getTextContent(). */
 export interface Textelement {
@@ -37,17 +39,17 @@ function lage(e: Textelement): Lage {
   return { x, y, hoehe: o || e.height || r, weite: r, rx: a / r, ry: b / r, ox: o ? c / o : -b / r, oy: o ? d / o : a / r };
 }
 
+export interface Teil { element: Textelement; trenner: string }
+
 /**
- * Setzt die Textelemente zu einem Text zusammen: Zeilenumbruch bei neuer Zeile (hasEOL oder Sprung quer zur
- * Schreibrichtung bzw. zurück), Tabulator bei großer Lücke in der Zeile (Formularfelder, Tabellen), sonst Leerzeichen.
+ * Trenner vor jedem Textelement: Zeilenumbruch bei neuer Zeile (hasEOL oder Sprung quer zur Schreibrichtung bzw.
+ * zurück), Tabulator bei großer Lücke in der Zeile (Formularfelder, Tabellen), sonst Leerzeichen.
  */
-export function seitentextBauen(elemente: Textelement[]): Seitentext {
-  let text = "";
-  let zeile = 0;
+export function trennen(elemente: Textelement[]): Teil[] {
   let umbruch = false; // hasEOL gesehen
   let leer = false; // Leerraum-Element gesehen
-  let vorher: { l: Lage; breite: number } | null = null;
-  const stuecke: Stueck[] = [];
+  let vorher: { l: Lage; e: Textelement } | null = null;
+  const teile: Teil[] = [];
   for (const e of elemente) {
     if (LEER.test(e.str)) {
       leer ||= e.str !== "";
@@ -55,27 +57,84 @@ export function seitentextBauen(elemente: Textelement[]): Seitentext {
       continue;
     }
     const l = lage(e);
+    let trenner = "";
     if (vorher) {
-      const dx = l.x - (vorher.l.x + vorher.l.rx * vorher.breite);
-      const dy = l.y - (vorher.l.y + vorher.l.ry * vorher.breite);
+      const dx = l.x - (vorher.l.x + vorher.l.rx * vorher.e.width);
+      const dy = l.y - (vorher.l.y + vorher.l.ry * vorher.e.width);
       const laengs = dx * vorher.l.rx + dy * vorher.l.ry;
       const quer = Math.abs(dx * vorher.l.ry - dy * vorher.l.rx);
       const h = Math.max(l.hoehe, vorher.l.hoehe);
       const gedreht = l.rx * vorher.l.rx + l.ry * vorher.l.ry < 0.99;
-      if (umbruch || gedreht || quer > 0.5 * h || laengs < -0.5 * h) {
-        text += "\n";
-        zeile++;
-      } else if (laengs > (/:\s*$/.test(text) ? 1 : 1.5) * h) {
-        text += "\t"; // nach „Name:“ reicht eine kleinere Lücke
-      } else if ((leer || laengs > 0.2 * h) && !/\s$/.test(text) && !/^\s/.test(e.str)) {
-        text += " ";
-      }
+      if (umbruch || gedreht || quer > 0.5 * h || laengs < -0.5 * h) trenner = "\n";
+      else if (laengs > (/:\s*$/.test(vorher.e.str) ? 1 : 1.5) * h) trenner = "\t"; // nach „Name:“ reicht eine kleinere Lücke
+      else if ((leer || laengs > 0.2 * h) && !/\s$/.test(vorher.e.str) && !/^\s/.test(e.str)) trenner = " ";
     }
-    stuecke.push({ start: text.length, zeile, element: e });
-    text += e.str;
-    vorher = { l, breite: e.width };
+    teile.push({ element: e, trenner });
+    vorher = { l, e };
     umbruch = e.hasEOL;
     leer = false;
+  }
+  return teile;
+}
+
+/** Tabellen der Seite: erstes und letztes Teil und die Teile neu geordnet, mit einem Tabulator je Spalte davor. */
+function tabellen(teile: Teil[]): { von: number; bis: number; neu: Teil[] }[] {
+  // Nur Text in der häufigsten Schreibrichtung (auf gedrehten Seiten nicht waagrecht), Lagen entlang dieser Richtung
+  const lagen = teile.map((t) => lage(t.element)), zahl = new Map<string, number>();
+  const richtung = (l: Lage) => `${l.rx.toFixed(2)}/${l.ry.toFixed(2)}`.replace(/-0\.00/g, "0.00");
+  for (const l of lagen) zahl.set(richtung(l), (zahl.get(richtung(l)) ?? 0) + 1);
+  const haupt = [...zahl].sort((a, b) => b[1] - a[1])[0]?.[0];
+  const nummer = new Map<Wort, number>(), worte: Wort[] = [];
+  lagen.forEach((l, i) => {
+    if (richtung(l) !== haupt) return;
+    const { str, width } = teile[i].element;
+    const w: Wort = { text: str, x: l.x * l.rx + l.y * l.ry, y: l.x * l.ry - l.y * l.rx, breite: width, hoehe: l.hoehe };
+    // Fettdruck durch doppeltes Schreiben: ausgelassen, die Tabelle gilt dann nicht als zusammenhängend
+    if (worte.slice(-40).some((v) => v.text === w.text && Math.abs(v.x - w.x) < 0.15 * w.hoehe && Math.abs(v.y - w.y) < 0.15 * w.hoehe)) return;
+    nummer.set(w, i);
+    worte.push(w);
+  });
+  return tabellenMitLage(worte).flatMap((zeilen) => {
+    const nrn = zeilen.flat(2).map((w) => nummer.get(w)!), von = Math.min(...nrn), bis = Math.max(...nrn);
+    // Die Tabelle muss in der Textebene am Stück stehen und ganze Zeilen umfassen
+    if (nrn.length !== bis - von + 1 || (von && teile[von].trenner !== "\n") || (teile[bis + 1] && teile[bis + 1].trenner !== "\n")) return [];
+    // Ein bisheriger Tabulator darf nicht in eine Zelle fallen
+    const zelleVon = new Map<number, Wort[]>();
+    for (const c of zeilen.flat()) for (const w of c) zelleVon.set(nummer.get(w)!, c);
+    for (let i = von + 1; i <= bis; i++) if (teile[i].trenner === "\t" && zelleVon.get(i) === zelleVon.get(i - 1)) return [];
+    const neu: Teil[] = [];
+    zeilen.forEach((zellen, z) => {
+      let offen = z ? "\n" : teile[von].trenner; // Trenner vor dem nächsten Teil
+      let spalte = 0;
+      zellen.forEach((zelle, ziel) => {
+        if (!zelle.length) return; // leere Zellen am Zeilenende entfallen
+        offen += "\t".repeat(ziel - spalte);
+        spalte = ziel;
+        zelle.forEach((w, k) => {
+          if (k) offen = leerzeichenZwischen(zelle[k - 1], w) ? " " : "";
+          neu.push({ element: teile[nummer.get(w)!].element, trenner: offen });
+          offen = "";
+        });
+      });
+    });
+    return [{ von, bis, neu }];
+  });
+}
+
+/**
+ * Setzt die Textelemente zu einem Text zusammen, Zeilen mit „\n“, Lücken mit Tabulator. In Tabellen mit Kopf und
+ * mindestens drei Spalten steht je Spalte ein Tabulator, auch vor leeren Zellen („⇥⇥⇥4711999“).
+ */
+export function seitentextBauen(elemente: Textelement[]): Seitentext {
+  const teile = trennen(elemente);
+  for (const t of tabellen(teile).sort((a, b) => b.von - a.von)) teile.splice(t.von, t.bis - t.von + 1, ...t.neu);
+  let text = "", zeile = 0;
+  const stuecke: Stueck[] = [];
+  for (const { element, trenner } of teile) {
+    if (trenner.startsWith("\n")) zeile++;
+    text += trenner;
+    stuecke.push({ start: text.length, zeile, element });
+    text += element.str;
   }
   return { text, stuecke };
 }

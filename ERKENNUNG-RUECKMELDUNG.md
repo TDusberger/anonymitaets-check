@@ -2,23 +2,36 @@
 
 Aufgefallen im Anonymitäts-Check. Alle Beispiele sind erfunden. `⇥` steht für einen Tabulator, `⏎` für einen Zeilenumbruch.
 
-**Stand v1.4.0 (28.12.2026):** Von 19 Fällen sind 18 erledigt. Nr. 16 bleibt wie erwartet. Die drei Wünsche für v1.4.0 (Sicherheitsstufe, Kontext, Stücke und Laufzeit) sind umgesetzt.
+**Stand v1.4.0 (28.12.2026):** Von 20 Fällen sind 18 erledigt. Nr. 20 ist neu, Nr. 16 bleibt wie erwartet. Nr. 19 ist jetzt auch an der Ursache behoben, im Anonymitäts-Check selbst.
 
 ## Offen
 
 | Nr. | Text | Erwartet | Tatsächlich mit v1.4.0 |
 |---|---|---|---|
+| 20 | `Name⇥Fallnummer⏎Henrike Seefeld⇥4711555` (auch mit leeren Zellen dazwischen, auch als CSV) | FALLNUMMER „4711555“, sicher | PATIENTENNUMMER „4711555“, wahrscheinlich. Die Regel „Nummer nach dem Namen (Etikett, Armband)“ geht hier vor den Spaltenkopf. Die Stelle wird gefunden, nur die Art ist falsch. |
 | 16 | `Frau Holle ist ein Märchen.` | kaum vermeidbar, nur zur Kenntnis | PATIENT „Holle“, im allgemeinen Kontext PERSON, Stufe wahrscheinlich |
 
-**Zur Kenntnis, liegt nicht am Paket:** Sind in einer PDF-Tabelle mehrere Zellen gefüllt und eine ist leer, verrutschen die Spalten, weil die leere Zelle im Text fehlt. Aus `Ottokar Wiesengrund⇥17⇥4711999` (Station leer) wird STATION „17“ und ZIMMER „4711999“, beide mit der Stufe **sicher**. Das Werkzeug soll die leeren Zellen künftig selbst einsetzen (eigener Auftrag). Zusätzlich könnte das Paket solche Zeilen auf unsicher setzen, wenn sie weniger Spalten haben als der Kopf.
+## Nr. 19 an der Ursache behoben
+
+Der Text aus einer PDF enthielt keine leeren Zellen, deshalb verrutschten die Spalten. Der Anonymitäts-Check erkennt die Spalten jetzt an ihrer Lage auf der Seite und setzt vor jede Zelle einen Tabulator je Spalte, auch vor leere Zellen. Die Spaltenerkennung ist aus dem Anonymisierer übernommen (Commit c8769e6).
+
+| Zeile unter `Name⇥Station⇥Zimmer⇥Fallnummer⇥Telefon` | Vorher | Jetzt |
+|---|---|---|
+| nur Fallnummer „4711999“ | VORGANGSNUMMER, unsicher | FALLNUMMER, sicher |
+| nur Station „4C“ | STATION, unsicher | STATION, sicher |
+| „Ottokar Wiesengrund“, Station leer, Zimmer „17“, Fallnummer „4711777“ | STATION „17“, ZIMMER „4711777“, beide sicher | ZIMMER „17“, FALLNUMMER „4711777“, beide sicher |
+
+**Offene Grenzen, sie liegen nicht am Paket:**
+- **Zwei Spalten:** Tabellen mit nur zwei Spalten werden nicht erkannt. Dort gilt weiter das Ergebnis von v1.4.0: Ein einzelner Wert wird gemeldet, aber als unsicher.
+- **Sehr enge Spalten** (Abstand unter etwa 6 pt bei Schriftgröße 11): pdf.js fasst die Spaltenköpfe zu einem Textstück zusammen. Stationen, Zimmer und Fallnummern **fehlen dann ganz**, auch in voll gefüllten Zeilen.
 
 ## Erledigt mit v1.4.0
 
 | Nr. | Text | Fehler mit v1.3.1 | Ergebnis mit v1.4.0 |
 |---|---|---|---|
-| 19 | Tabelle aus einer PDF, leere Zellen fehlen im Text: `Name⇥Station⇥Zimmer⇥Fallnummer⏎Klara Birkenfeld⇥3⇥12⇥4711882⏎4711999⏎Konrad Ulmenhof⇥5⇥14⇥4711883` | „4711999“ fehlte ganz | VORGANGSNUMMER „4711999“, unsicher. Die Zeilen darüber und darunter stimmen. |
+| 19 | Tabelle aus einer PDF, leere Zellen fehlen im Text: `Name⇥Station⇥Zimmer⇥Fallnummer⏎Klara Birkenfeld⇥3⇥12⇥4711882⏎4711999⏎Konrad Ulmenhof⇥5⇥14⇥4711883` | „4711999“ fehlte ganz | VORGANGSNUMMER „4711999“, unsicher. Die Zeilen darüber und darunter stimmen. In PDFs inzwischen FALLNUMMER, sicher (siehe oben). |
 
-Zu Nr. 19: Geprüft mit erzeugten PDFs in der Oberfläche, in der dritten Zeile stand jeweils nur ein Wert. Jeder Wert wird gemeldet:
+Zu Nr. 19: Stand vor der Spaltenerkennung, so gilt er noch für Text ohne Tabulatoren. Geprüft mit erzeugten PDFs in der Oberfläche, in der dritten Zeile stand jeweils nur ein Wert. Jeder Wert wird gemeldet:
 
 | Wert in der halbleeren Zeile | Ergebnis |
 |---|---|

@@ -1,76 +1,50 @@
-# Bericht: Anonymitäts-Check, Auftrag 05 (28.12.2026)
+# Bericht: Anonymitäts-Check, Auftrag 06 (28.12.2026)
 
-Das Werkzeug läuft mit personendaten-erkennung v1.4.0, 319 von 319 Prüfungen bestanden. Sicherheitsstufen, der Schalter „Medizinische Unterlagen“ und die Prüfung in einem Aufruf sind umgesetzt. Nr. 19 ist erledigt. Nichts ist committet, am Paket wurde nichts geändert.
+PDF-Tabellen mit leeren Zellen werden jetzt richtig gelesen: Jeder Wert steht unter seiner Spalte, mit der richtigen Sicherheit. 355 von 355 Prüfungen bestanden. Offen bleiben Tabellen mit zwei Spalten und solche mit sehr engen Spalten. Nichts ist committet, am Anonymisierer, an pdf-zu-bild und am Paket wurde nichts geändert.
 
 ## Umgesetzt
 
-**1. Paket.** `package.json`, `package-lock.json` und die installierte Fassung stehen auf v1.4.0 (Commit `471cd77`, gleich dem Tag). Der Versionstest ist angepasst. Neue Wortlisten oder Lizenzen gibt es nicht.
+**1. Spaltenerkennung.**
+- Die Fassung steht im Anonymisierer in `src/einlesen/zeilen.ts` (Commit `c8769e6`). Sie arbeitet mit Wörtern und liefert nur Text. Der Check braucht zusätzlich die Lage jeder Stelle, um sie in der Vorschau zu markieren.
+- Die Erkennung selbst liegt deshalb wortgleich in der neuen Datei `src/format/spalten.ts`. `src/format/pdftext.ts` bindet sie an. Herkunft und Commits stehen in beiden Kopfkommentaren.
+- Der Test vergleicht die kopierten Abschnitte mit dem Anonymisierer, falls er daneben liegt, und meldet Abweichungen als Auskunft.
+- Eigene Vorsicht: Die Tabelle muss in der PDF am Stück stehen und ganze Zeilen umfassen. Fiele ein bisheriger Tabulator in eine Zelle, wird sie verworfen. Im Zweifel bleibt der Text wie bisher.
+- Tabellen auf gedrehten Seiten werden ebenfalls erkannt.
 
-**2. Sicherheit.**
-- Jeder Treffer im Dokument trägt ein Etikett, „unsicher“ ist deutlich gelb. In jeder Gruppe stehen sichere Werte vor unsicheren.
-- Ein zweiter Filter wählt nach Stufe und lässt sich mit dem Filter nach Art verbinden. Ohne Filter ist alles zu sehen.
-- Unter der Trefferzahl steht zum Beispiel „Davon 4 unsicher – bitte besonders prüfen.“
-- CSV und Text enthalten die Stufe. In der CSV steht die Spalte „Sicherheit“ vor „Bewertung“.
-- Kommt ein Wert mehrfach vor, zeigt die Zeile die sicherste Stufe, aufgeklappt hat jede Stelle ihre eigene.
-- Versteckte Angaben (Metadaten) und „Nicht geprüft“ haben keine Stufe. Bei gewähltem Stufenfilter erscheinen sie deshalb nicht.
+**2. Ergebnis.** Zeilen unter `Name⇥Station⇥Zimmer⇥Fallnummer⇥Telefon`:
 
-**3. Kontext.**
-- Der Schalter steht unter dem Dateifeld und ist beim Öffnen der Seite aus. Er wird nicht gespeichert.
-- Umschalten prüft neu, ohne die Datei neu zu lesen. Häkchen, Filter und Seite der Vorschau bleiben erhalten.
-- Bezeichnungen: „Person“ im allgemeinen, „Person (Patient, Betroffene)“ im medizinischen Kontext. Nennt ein Text ausdrücklich eine „Patientin“, heißt die Art auch im allgemeinen Kontext „Person (Patient)“.
-- **Der Kontext ändert auch, was gefunden wird:** Stationen ohne das Wort „Station“ („auf der 3a“) erkennt das Paket nur im medizinischen Kontext. Darauf weist der Text am Schalter hin.
+| Zeile | Vorher | Jetzt |
+|---|---|---|
+| nur Fallnummer „4711999“ | Vorgangsnummer, unsicher | Fallnummer, sicher |
+| nur Station „4C“ | Station, unsicher | Station, sicher |
+| Name, Zimmer „17“, Fallnummer „4711777“ (Station leer) | Station „17“, Zimmer „4711777“ | Zimmer „17“, Fallnummer „4711777“ |
 
-**4. Ein Aufruf je Dokument.** Die Stückelung in 100 KB und die eigene Namens-Nachsuche sind entfernt. Weil 5 MB dichter Text über 5 s braucht, läuft Text über 2 MB als Sitzung des Pakets in Stücken von etwa 1 MB. Geteilt wird nur an Absatzenden, nie in Tabellen. Tests prüfen das mit einer Tabelle über der Schnittstelle und mit einer CSV über 2 MB.
+**3. Rückmeldung.** Nr. 19 ist als an der Ursache behoben markiert, die Grenzen sind vermerkt. Neu ist Nr. 20: Steht eine Fallnummer direkt nach dem Namen, meldet das Paket sie als Patientennummer, obwohl der Spaltenkopf „Fallnummer“ heißt. Das gilt auch für Text und CSV.
 
-**5. Nr. 19.** Ein einzelner Wert unter einem Tabellenkopf wird jetzt immer gemeldet, meist als unsicher. Geprüft mit erzeugten PDFs in der Oberfläche, Einzelheiten in [ERKENNUNG-RUECKMELDUNG.md](ERKENNUNG-RUECKMELDUNG.md).
+## Prüfung
 
-## Laufzeit
-
-Gemessen in Edge auf diesem Rechner, von der Dateiwahl bis zum Ergebnis, mit erfundenem Text (`tests/laufzeit.mjs`):
-
-| Text | 400 KB | 2 MB | 5 MB |
-|---|---|---|---|
-| Fließtext mit wenigen Angaben | 0,5 s | 1,8 s | 3,6 s |
-| Dicht gefüllte Briefe (279.000 Treffer bei 5 MB) | 0,6 s | 2,7 s | 10,6 s |
-| CSV-Tabelle (491.000 Treffer bei 5 MB) | 1,0 s | 4,5 s | 13,6 s |
-
-- **Dichter Text über 2 MB** dauert trotz Sitzung länger als 5 s. Die Sitzung verkürzt die Zeit nicht, zeigt aber Fortschritt und lässt sich zwischendurch abbrechen.
-- **Tabellen** laufen immer in einem Aufruf. Der Balken zeigt dann keinen Anteil, und nach „Abbrechen“ rechnet der Worker noch zu Ende. Eine neue Datei wartet so lange.
-- **Grenze der Sitzung:** Wird ein Name erst in einem späteren Stück erkannt, fehlt er in früheren Stücken. Das betrifft nur Text über 2 MB.
-- **Bedienbarkeit:** Bei 5 MB stockt die Seite bei der Übergabe des Ergebnisses kurz, im Extremfall (CSV) 1,9 s.
-
-## Testergebnisse
+- **Tabellen:** Von Edge gedruckte PDFs mit halbleeren Zeilen, mehreren leeren Zellen, 6 pt Spaltenabstand, rechtsbündigen Spalten, gedreht und zwischen Fließtext. Geprüft sind Text, Art und Sicherheit. In der Oberfläche markiert ein Klick die richtige Zelle.
+- **Gegenprobe:** Auf 111 Seiten aus 47 Test-PDFs lief zusätzlich die alte Fassung. Geändert haben sich nur die sechs PDFs, die solche Tabellen enthalten. Zeichengleich blieben Fließtext, Blocksatz, zweispaltiger Text, Briefkopf, Formular und Tabellen ohne Kopf, mit nur einer Zeile oder mit zwei Spalten.
 
 | Gruppe | Ergebnis |
 |---|---|
-| Kern: Treffer, Stufen, Kontext, Stücke, Fälle der Rückmeldung in beiden Kontexten, Export | 149 von 149 |
-| Build, CSP, Icons, Kopf-Modul, Fassung des Pakets | 10 von 10 |
-| Seite in Edge: Bedienung, Filter, Umschalten, Worker, keine Netzwerkzugriffe | 70 von 70 |
-| Ansicht bei 375, 768 und 1280 px, Kontrast AA | 90 von 90 |
+| Kern | 175 von 175 |
+| Build, CSP, Kopf-Modul | 10 von 10 |
+| Seite in Edge | 72 von 72 |
+| Schneller Wechsel zwischen PDFs | 8 von 8 |
+| Ansicht bei 375, 768 und 1280 px | 90 von 90 |
 
-Damit die Fußzeile in der Startansicht bei 1280 × 800 sichtbar bleibt, ist das Dateifeld in niedrigen Fenstern (bis 860 px) etwas flacher und der Dauerhinweis etwas kleiner gesetzt.
+## Grenzen
 
-Weiterhin nicht getestet: von Microsoft Word selbst gespeicherte Dateien, echte iPhone-Fotos, Firefox, Safari, Screenreader.
+1. **Sehr enge Spalten: Werte fehlen ganz.** Liegen die Spalten bei Schriftgröße 11 weniger als etwa 6 pt auseinander, fasst pdf.js die Spaltenköpfe zu einem Textstück zusammen. Dann gilt die Tabelle nicht als Tabelle. Stationen, Zimmer und Fallnummern erscheinen gar nicht, auch nicht aus voll gefüllten Zeilen. Das war schon vorher so. `zellenTrennen` aus pdf-zu-bild ist für solche Tabellen gemacht, wurde laut Auftrag aber nicht übernommen.
+2. **Zwei Spalten** werden nicht erkannt. Einzelne Werte erscheinen dort weiter als unsicher.
+3. **Tabelle über mehrere Seiten:** Ohne wiederholten Kopf gilt der Teil auf der nächsten Seite nicht als Tabelle.
+4. **Umbrochene Zellen:** Bricht ein Name in der Zelle um, werden Vor- und Nachname einzeln gemeldet, der zweite Teil als unsicher.
+5. Weiterhin nicht getestet: PDFs aus Word oder Excel, Firefox, Safari, Screenreader.
 
 ## Offene Punkte
 
-1. **Leere Zellen in PDF-Tabellen** (eigener Auftrag). Sind mehrere Zellen gefüllt und eine leer, verrutschen die Spalten. Die Werte erscheinen dann mit falscher Art und trotzdem als „sicher“, zum Beispiel eine Fallnummer als Zimmer.
-2. **Falsche Fehlermeldung beim Wechsel zwischen PDFs.** *(Behoben, siehe Nachtrag am Ende.)* Wer nach einer PDF die nächste wählt, bekommt manchmal „Die Datei konnte nicht gelesen werden. Vielleicht ist sie beschädigt.“ Der vorige Bericht hielt das ab 400 ms Abstand für ausgeschlossen. Das stimmt nicht: Es trat jetzt bei 2 von 18 PDFs mit 600 ms Abstand auf. Ursache ist weiterhin, dass `schliessen()` in `src/main.ts` das Schließen der vorigen PDF nicht abwartet. Der Fehler ist älter als dieser Auftrag und nicht behoben. Auch die Tests können dadurch vereinzelt scheitern.
-3. **`npm audit`** meldet zwei Einträge („high“) im Testwerkzeug, das nicht ausgeliefert wird.
-
-## Nachtrag: Wechsel zwischen PDFs (28.12.2026)
-
-Der offene Punkt 2 ist behoben. 327 von 327 Prüfungen bestanden, nichts ist committet.
-
-**Ursache.** Alle PDFs teilen sich einen pdf.js-Worker. Die nächste PDF wurde geöffnet, während die vorige noch geschlossen wurde. pdf.js lehnt das ab. Beim Prüfen fiel ein zweiter Fall auf: War die vorige PDF selbst noch beim Öffnen, riss ihr Schließen die neue mit, und die Seite blieb ohne Ergebnis hängen.
-
-**Lösung.**
-- `pdfOeffnen()` in `src/format/pdf.ts` lässt immer nur eine PDF zu. Die nächste wartet, bis die vorige ganz geschlossen ist. pdf.js bricht dabei laufende Zeichen- und Textaufgaben ab und wartet auf ihr Ende.
-- `schliessen()` in `src/main.ts` löst das Schließen sofort aus, auch mitten im Öffnen. Jede Datei hat dafür ihr eigenes Abbruchsignal. Meldungen einer alten Datei werden verworfen.
-- Antwortet der Worker beim Schließen 5 s lang nicht, wird er durch einen neuen ersetzt, damit die Seite nicht hängen bleibt. Dieser Notfall ist nicht getestet.
-
-**Test.** Die neue Gruppe `tests/wechsel.test.mjs` öffnet je 30 PDFs mit 0, 100 und 600 ms Abstand nach dem Ergebnis. Dazu kommen 0, 20, 100 und 600 ms Abstand, ohne auf das Ergebnis zu warten. Es gab nie eine Fehlermeldung und immer das richtige Ergebnis. Gegenprobe: Mit der alten Fassung scheitern 5 der 8 Prüfungen.
-
-**pdf-zu-bild** (nur gelesen, ausprobiert an einer Kopie außerhalb des Projekts): Dort wartet das Öffnen bereits auf das Schließen der vorigen PDF, höchstens 3 s. In 150 Wechseln trat kein Fehler auf. Im Code bleiben zwei Lücken, die ich nicht auslösen konnte:
-- Wird eine PDF gewählt, während die vorige noch geöffnet wird, teilen sich beide den Worker, und das Schließen der alten kann die neue treffen.
-- `pdfLaden()` in `src/main.ts` prüft bei einem Fehler nicht, ob er zur aktuellen Datei gehört. Die Meldung einer alten PDF könnte bei der neuen erscheinen.
+1. Entscheiden, ob `zellenTrennen` auch in den Check und den Anonymisierer kommt (Grenze 1).
+2. Nr. 20 an das Paket-Projekt geben.
+3. pdf-zu-bild hat die beiden Lücken beim Wechsel zwischen PDFs aus dem vorigen Bericht möglicherweise schon in Arbeit: Dort liegen nicht committete Änderungen an `src/pdf.ts` und `src/main.ts`.
+4. `npm audit` zeigte zuletzt zwei Einträge („high“) im Testwerkzeug, das nicht ausgeliefert wird.

@@ -1,15 +1,17 @@
 // Leselogik, Erkennung, Zusammenfassung und Export ohne Browser.
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { erkennen, fundstelle } from "../src/erkennung.ts";
 import { alsCsv, alsText } from "../src/export.ts";
 import { formatErkennen } from "../src/format/erkennen.ts";
 import { textDekodieren, trennzeichen } from "../src/format/text.ts";
 import { lesen, pruefen as pruefenMit } from "../src/pruefen.ts";
+import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
+import { seitentextBauen, trennen } from "../src/format/pdftext.ts";
 import { bilderFinden } from "../src/format/pdfbilder.ts";
 import { ARTEN, arten, inhaltUngeprueft, NICHTS, reihenfolge, STUFEN, stufenRang, zusammenfassung } from "../src/texte.ts";
 import { ERSETZ_TYPEN, SICHERHEITEN } from "personendaten-erkennung";
-import { FIX, gruppe } from "./hilfen.mjs";
+import { FIX, gruppe, PROJEKT } from "./hilfen.mjs";
 import { gruppieren } from "../src/liste.ts";
 import { inhaltVon } from "../src/modell.ts";
 import { allgemein, FAELLE, istTabelle } from "./rueckmeldung.mjs";
@@ -85,6 +87,36 @@ export async function ausfuehren() {
   g.pruefe("Stempel als Anmerkung", bilder(["beginAnnotation", "1", [0, 0, 50, 50], [50, 0, 0, 50, 100, 100], [1, 0, 0, 1, 0, 0]], ["paintImageXObject", "a"], ["endAnnotation"]).join() === "100,100,150,150");
   const klein = (n) => bilder(["paintImageXObjectRepeat", "a", 5, 5, Array.from({ length: n * 2 }, (_, i) => (i % 2 ? 0 : i * 10))]).length;
   g.pruefe("einzelne winzige Bilder zählen nicht, viele zusammen als eines", klein(3) === 0 && klein(40) === 1);
+
+  g.abschnitt("PDF-Tabellen mit leeren Zellen (Nr. 18 und 19)");
+  const elementeVon = async (b) => {
+    const auftrag = getDocument({ data: new Uint8Array(b), verbosity: 0, useSystemFonts: true }), d = await auftrag.promise, seiten = [];
+    for (let i = 1; i <= d.numPages; i++) seiten.push((await (await d.getPage(i)).getTextContent()).items.filter((x) => "str" in x));
+    await auftrag.destroy();
+    return seiten;
+  };
+  const zeigen = (t) => t.replace(/\t/g, "⇥").replace(/\n/g, "⏎");
+  const SOLL19 = "Name⇥Station⇥Zimmer⇥Fallnummer⇥Telefon⏎Klara Birkenfeld⇥3⇥12⇥4711882⇥030 23125123⏎⇥⇥⇥4711999⏎⇥4C⏎Ottokar Wiesengrund⇥⇥17⇥4711777⏎⇥⇥⇥⇥030 23125999⏎Henrike Seefeld⇥⇥⇥4711555⏎Konrad Ulmenhof⇥4⇥11⇥4711883⇥030 23125124";
+  const grundtext = (e) => trennen(e).map((t) => t.trenner + t.element.str).join(""); // Text ohne Spaltenerkennung
+  const stueckeStimmen = (s, e) => s.stuecke.length === trennen(e).length && s.stuecke.every((x) => s.text.startsWith(x.element.str, x.start)) && new Set(s.stuecke.map((x) => x.element)).size === s.stuecke.length;
+  for (const n of ["halbleer", "eng", "rechtsbuendig", "gedreht", "mitText"]) {
+    const [e] = await elementeVon(bytes(`tabellen/${n}.pdf`)), s = seitentextBauen(e), t = zeigen(s.text);
+    g.pruefe(`${n}: ein Tabulator je Spalte, auch vor leeren Zellen`, n === "mitText" ? t.includes(`⏎${SOLL19}⏎`) && t.split(SOLL19).every((x) => zeigen(grundtext(e)).includes(x)) : t === SOLL19, t === SOLL19 || n === "mitText" ? "" : t);
+    g.pruefe(`${n}: jedes Textstück genau einmal, an seiner Stelle`, stueckeStimmen(s, e));
+    if (n === "mitText") continue;
+    const p = await pruefen({ format: "PDF", bloecke: [{ bereich: "text", ort: "Seite 1", gruppe: "seite1", text: s.text, seite: 1, zeilenZaehlen: true }], meta: [], hinweise: [], ungeprueft: [] }, "x.pdf");
+    const ist = (z) => p.treffer.filter((x) => x.ort === `Seite 1, Zeile ${z}`).map((x) => `${x.art} ${x.text} ${x.sicherheit}`).join("|");
+    g.pruefe(`${n}: richtige Art und Sicherheit in jeder halbleeren Zeile`, ist(3) === "FALLNUMMER 4711999 sicher" && ist(4) === "STATION 4C sicher" && ist(5) === "PATIENT Ottokar Wiesengrund sicher|ZIMMER 17 sicher|FALLNUMMER 4711777 sicher" && ist(6) === "TELEFON 030 23125999 sicher" && ist(8) === "PATIENT Konrad Ulmenhof sicher|STATION 4 sicher|ZIMMER 11 sicher|FALLNUMMER 4711883 sicher|TELEFON 030 23125124 sicher", [3, 4, 5, 6, 7, 8].map(ist).join(" / "));
+  }
+  for (const n of ["fliesstext", "zweispaltig", "brief", "formular", "zweiSpalten", "ohneKopf", "eineZeile", "sehrEng", "../brief", "../bilder", "../zeichen"]) {
+    const alle = await elementeVon(bytes(`tabellen/${n}.pdf`));
+    g.pruefe(`${n.replace("../", "")}: keine Tabelle, zeichengleich`, alle.every((e) => seitentextBauen(e).text === grundtext(e)) && alle.some((e) => grundtext(e).length > 20));
+  }
+  const nachbar = join(PROJEKT, "..", "anonymisierer", "src", "einlesen", "zeilen.ts"), lf = (d) => readFileSync(d, "utf8").replace(/\r\n/g, "\n");
+  const teile = lf(join(PROJEKT, "src", "format", "spalten.ts")).split("// ⎯⎯ Ende der Kopie")[0].split("// ⎯⎯ Kopie\n").slice(1).map((x) => x.trim());
+  g.pruefe("Spaltenerkennung: kopierte Abschnitte vorhanden", teile.length === 9);
+  // Nur Auskunft: Dort kann gerade gearbeitet werden
+  if (existsSync(nachbar)) console.log(teile.every((x) => lf(nachbar).includes(x)) ? "  · Spaltenerkennung ist gleich der Fassung im anonymisierer" : "  ! Spaltenerkennung weicht von der Fassung im anonymisierer ab");
 
   g.abschnitt("Dateiname");
   const dn = await laden("Arztbrief_Ludwig_Brandstätter_030-23125123.txt");

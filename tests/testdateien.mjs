@@ -128,6 +128,26 @@ function wordViele() {
 
 // ---------- PDF (von Hand geschrieben) ----------
 const winansi = (s) => Buffer.from(s.replace(/–/g, "\x96"), "latin1");
+/** Seiten für die Spaltenerkennung, von Edge als PDF gedruckt: Name → HTML. */
+const KOPF19 = ["Name", "Station", "Zimmer", "Fallnummer", "Telefon"], VOLL19 = [["Klara Birkenfeld", "3", "12", "4711882", "030 23125123"], ["Konrad Ulmenhof", "4", "11", "4711883", "030 23125124"]];
+const LEER19 = [["", "", "", "4711999", ""], ["", "4C", "", "", ""], ["Ottokar Wiesengrund", "", "17", "4711777", ""], ["", "", "", "", "030 23125999"], ["Henrike Seefeld", "", "", "4711555", ""]];
+export function tabellenseiten() {
+  const tab = (zeilen, art = "") => `<table class="${art}">${zeilen.map((z) => `<tr>${z.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table>`;
+  const alle = [KOPF19, VOLL19[0], ...LEER19, VOLL19[1]];
+  const text = "Der Verlauf ist unauffällig, die Werte sind stabil und der Plan wird fortgeschrieben. Rückfragen beantwortet Frau Petra Schmidt jederzeit gern. ".repeat(8);
+  return {
+    halbleer: tab(alle), eng: tab(alle, "eng"), rechtsbuendig: tab(alle, "rechts"), gedreht: `<div class="gedreht">${tab(alle)}</div>`,
+    mitText: `<p>${text}</p>${tab(alle)}<p>${text}</p>`,
+    // Bleiben zeichengleich
+    fliesstext: `<p>${text}</p><p style="text-align:justify">${text}</p>`, zweispaltig: `<div style="columns:2">${text}${text}</div>`,
+    brief: '<div style="display:flex;justify-content:space-between"><div>Herrn<br>Ludwig Brandstätter<br>Lindenstraße 7<br>10115 Berlin</div><div>Testklinik Nord<br>Tel. 030 23125100<br>Fax 030 23125101<br>Berlin, 02.05.2025</div></div>',
+    formular: tab([["Name:", "Klara Birkenfeld", "geb.:", "14.03.1958"], ["Station:", "3", "Zimmer:", "12"], ["Telefon:", "030 23125123", "Fallnummer:", "4711882"]]),
+    zweiSpalten: tab([["Name", "Fallnummer"], ["Klara Birkenfeld", "4711882"], ["", "4711999"], ["Konrad Ulmenhof", "4711883"]]),
+    ohneKopf: tab([VOLL19[0], LEER19[0], VOLL19[1]]), eineZeile: tab([KOPF19, LEER19[0]]), sehrEng: tab(alle, "sehreng"),
+  };
+}
+const SEITENSTIL = "<style>body { font: 11pt Arial } td { padding: 1px 10pt 1px 0 } .eng td { padding-right: 6pt } .sehreng td { padding-right: 4pt } .rechts td:nth-child(n+2) { text-align: right } .gedreht { position: absolute; top: 700px; left: 60px; transform-origin: top left; transform: rotate(-90deg) }</style>";
+
 export function pdfBauen({ seiten, info, xmp, falsch, anhang }) {
   const obj = [];
   const neuesObj = (b) => obj.push(Buffer.isBuffer(b) ? b : winansi(b));
@@ -246,8 +266,8 @@ export async function testdateienErzeugen() {
   // Schließen in laufende Arbeit fällt
   mkdirSync(join(FIX, "wechsel"), { recursive: true });
   for (let i = 0; i < 30; i++) schreiben(`wechsel/${i}.pdf`, pdfBauen({ seiten: [1, 2, 3].map((n) => ({ striche: n === 1 ? 15_000 : 0, zeilen: [`Seite ${n}, Fallnummer: 47110${String(i).padStart(2, "0")}`, ...Array(35).fill(ZEILEN[1])], bilder: [[200, 100, 60, 100]] })) }));
-  // Tabelle, deren dritte Zeile nur eine gefüllte Zelle hat
-  const TAB = [["Name", "Station", "Zimmer", "Fallnummer"], ["Klara Birkenfeld", "3", "12", "4711882"], ["", "4C", "", ""], ["Konrad Ulmenhof", "5", "14", "4711883"]];
+  // Tabelle mit halbleeren Zeilen (Nr. 18 und 19)
+  const TAB = [["Name", "Station", "Zimmer", "Fallnummer"], ["Klara Birkenfeld", "3", "12", "4711882"], ["", "4C", "", ""], ["", "", "", "4711999"], ["Ottokar Wiesengrund", "", "17", "4711777"], ["Konrad Ulmenhof", "5", "14", "4711883"]];
   schreiben("tabelle.pdf", pdfBauen({ seiten: [{ zellen: TAB.flatMap((z, i) => z.flatMap((t, j) => (t ? [[[60, 200, 300, 400][j], 740 - i * 20, t]] : []))) }] }));
   schreiben("Arztbrief_Ludwig_Brandstätter_030-23125123.txt", HARMLOS);
   schreiben("harmlos.docx", word(absatz(HARMLOS.trim()), {}, false));
@@ -272,6 +292,12 @@ export async function testdateienErzeugen() {
   const b = await browserStarten();
   try {
     const p = await b.newPage();
+    mkdirSync(join(FIX, "tabellen"), { recursive: true });
+    for (const [name, html] of Object.entries(tabellenseiten())) {
+      await p.setContent(SEITENSTIL + html);
+      schreiben(`tabellen/${name}.pdf`, await p.pdf({ format: "A4" }));
+    }
+    await p.setContent("");
     const url = await p.evaluate(() => { const c = document.createElement("canvas"); c.width = 320; c.height = 200; const x = c.getContext("2d"); x.fillStyle = "#9ab"; x.fillRect(0, 0, 320, 200); return c.toDataURL("image/jpeg"); });
     const jpg = Buffer.from(url.split(",")[1], "base64");
     schreiben("foto.jpg", jpegMit(jpg, exif()));
