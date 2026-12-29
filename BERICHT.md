@@ -2,6 +2,8 @@
 
 PDF-Tabellen mit leeren Zellen werden jetzt richtig gelesen: Jeder Wert steht unter seiner Spalte, mit der richtigen Sicherheit. 355 von 355 Prüfungen bestanden. Offen bleiben Tabellen mit zwei Spalten und solche mit sehr engen Spalten. Nichts ist committet, am Anonymisierer, an pdf-zu-bild und am Paket wurde nichts geändert.
 
+**Nachtrag vom 29.12.2026 am Ende:** Mit personendaten-erkennung v1.4.2 ist Nr. 20 erledigt. Was hier zu Nr. 20 steht, ist überholt.
+
 ## Umgesetzt
 
 **1. Spaltenerkennung.**
@@ -48,3 +50,15 @@ PDF-Tabellen mit leeren Zellen werden jetzt richtig gelesen: Jeder Wert steht un
 2. Nr. 20 an das Paket-Projekt geben.
 3. pdf-zu-bild hat die beiden Lücken beim Wechsel zwischen PDFs aus dem vorigen Bericht möglicherweise schon in Arbeit: Dort liegen nicht committete Änderungen an `src/pdf.ts` und `src/main.ts`.
 4. `npm audit` zeigte zuletzt zwei Einträge („high“) im Testwerkzeug, das nicht ausgeliefert wird.
+
+## Nachtrag: personendaten-erkennung v1.4.2 (29.12.2026)
+
+Das Werkzeug läuft mit v1.4.2, 368 von 368 Prüfungen bestanden (13 neue). Am Programm selbst war nichts zu ändern. Nichts ist committet.
+
+- **Version:** `package.json`, `package-lock.json` und die installierte Fassung stehen auf v1.4.2, der Versionstest ist angepasst.
+- **Nr. 20 ist erledigt:** Der Spaltenkopf „Fallnummer“ gilt jetzt, mit der Stufe sicher.
+- **Übrige Korrekturen:** CSV mit zwei Spalten in Anführungszeichen, Spalte „Alter“, unbekannte Überschriften und „Kostenträger:“ über einer Tabelle mit IK liefern das angekündigte Ergebnis. Alle sind feste Tests.
+- **Vergleich mit v1.4.0:** Alle Testdateien bis 700 KB liefen mit beiden Fassungen, in beiden Kontexten. Geändert hat sich nur Nr. 20, in sechs PDFs mit Tabellen. Aus Patientennummer wurde dort Fallnummer.
+- **Zweispaltige PDF-Tabellen:** Volle Zeilen haben jetzt die richtige Art. Halbleere Zeilen bleiben unsicher (Grenze 2).
+- **Lizenzen:** unverändert gegenüber v1.4.0, keine neuen Wortlisten.
+- **Weiter offen:** `zellenTrennen` für sehr enge Spalten (Grenze 1).

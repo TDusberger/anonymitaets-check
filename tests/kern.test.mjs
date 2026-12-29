@@ -248,6 +248,14 @@ export async function ausfuehren() {
     g.pruefe(`Nr. 19: „${wert}“ allein in der Zeile wird gemeldet`, t?.text === wert && t.art === art && t.sicherheit === stufe && !rest.length && p.treffer.some((x) => x.art === "FALLNUMMER" && x.text === "4711883"), t && `${t.art}, ${t.sicherheit}`);
   }
 
+  // Nr. 20: Spaltenkopf geht vor „Nummer nach dem Namen“; CSV mit zwei Spalten in Anführungszeichen (Nummer fehlte vor v1.4.1/v1.4.2)
+  for (const [z, n] of [[",", "x.csv"], [";", "x.csv"], [",", "x.txt"]]) {
+    const p = await pruefen(lesen("text", n, utf8(`"Name"${z}"Fallnummer"\n"Henrike Seefeld"${z}"4711555"\n"Klara Birkenfeld"${z}"4711556"`)), n);
+    g.pruefe(`${n}: zwei Spalten in Anführungszeichen mit „${z}“`, p.treffer.map((t) => `${t.art} ${t.text} ${t.sicherheit}`).join("|") === "PATIENT Henrike Seefeld sicher|FALLNUMMER 4711555 sicher|PATIENT Klara Birkenfeld sicher|FALLNUMMER 4711556 sicher");
+    hat(p, "FALLNUMMER", "4711556", n === "x.csv" ? "Zeile 3, Spalte 2 (Fallnummer)" : "Zeile 3");
+  }
+  hat(await pruefen(lesen("text", "x.txt", utf8("Name\tFallnummer\nHenrike Seefeld\t4711555")), "x.txt"), "FALLNUMMER", "4711555", "Zeile 2", { sicherheit: "sicher" });
+
   g.abschnitt("Zusammenfassung");
   const leer = await laden("harmlos.txt");
   // Nachgebaute Prüfung: „M“ = versteckte Angabe, sonst Treffer im Text

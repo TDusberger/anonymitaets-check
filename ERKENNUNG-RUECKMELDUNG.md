@@ -2,13 +2,12 @@
 
 Aufgefallen im Anonymitäts-Check. Alle Beispiele sind erfunden. `⇥` steht für einen Tabulator, `⏎` für einen Zeilenumbruch.
 
-**Stand v1.4.0 (28.12.2026):** Von 20 Fällen sind 18 erledigt. Nr. 20 ist neu, Nr. 16 bleibt wie erwartet. Nr. 19 ist jetzt auch an der Ursache behoben, im Anonymitäts-Check selbst.
+**Stand v1.4.2 (29.12.2026):** Von 20 Fällen sind 19 erledigt, zuletzt Nr. 20. Nr. 16 bleibt wie erwartet. Neue Fälle gibt es nicht.
 
 ## Offen
 
-| Nr. | Text | Erwartet | Tatsächlich mit v1.4.0 |
+| Nr. | Text | Erwartet | Tatsächlich mit v1.4.2 |
 |---|---|---|---|
-| 20 | `Name⇥Fallnummer⏎Henrike Seefeld⇥4711555` (auch mit leeren Zellen dazwischen, auch als CSV) | FALLNUMMER „4711555“, sicher | PATIENTENNUMMER „4711555“, wahrscheinlich. Die Regel „Nummer nach dem Namen (Etikett, Armband)“ geht hier vor den Spaltenkopf. Die Stelle wird gefunden, nur die Art ist falsch. |
 | 16 | `Frau Holle ist ein Märchen.` | kaum vermeidbar, nur zur Kenntnis | PATIENT „Holle“, im allgemeinen Kontext PERSON, Stufe wahrscheinlich |
 
 ## Nr. 19 an der Ursache behoben
@@ -22,8 +21,16 @@ Der Text aus einer PDF enthielt keine leeren Zellen, deshalb verrutschten die Sp
 | „Ottokar Wiesengrund“, Station leer, Zimmer „17“, Fallnummer „4711777“ | STATION „17“, ZIMMER „4711777“, beide sicher | ZIMMER „17“, FALLNUMMER „4711777“, beide sicher |
 
 **Offene Grenzen, sie liegen nicht am Paket:**
-- **Zwei Spalten:** Tabellen mit nur zwei Spalten werden nicht erkannt. Dort gilt weiter das Ergebnis von v1.4.0: Ein einzelner Wert wird gemeldet, aber als unsicher.
+- **Zwei Spalten:** Tabellen mit nur zwei Spalten werden nicht erkannt. Volle Zeilen stimmen mit v1.4.2 trotzdem. Bei halbleeren Zeilen gilt weiter das Ergebnis von v1.4.0: Ein einzelner Wert wird gemeldet, aber als unsicher.
 - **Sehr enge Spalten** (Abstand unter etwa 6 pt bei Schriftgröße 11): pdf.js fasst die Spaltenköpfe zu einem Textstück zusammen. Stationen, Zimmer und Fallnummern **fehlen dann ganz**, auch in voll gefüllten Zeilen.
+
+## Erledigt mit v1.4.1 und v1.4.2
+
+| Nr. | Text | Fehler mit v1.4.0 | Ergebnis mit v1.4.2 |
+|---|---|---|---|
+| 20 | `Name⇥Fallnummer⏎Henrike Seefeld⇥4711555` (auch mit leeren Zellen dazwischen, auch als CSV) | PATIENTENNUMMER „4711555“, wahrscheinlich | FALLNUMMER „4711555“, sicher. Geprüft in .txt, CSV, Word und PDF, in beiden Kontexten. |
+
+Die übrigen Korrekturen aus v1.4.2 kommen im Werkzeug ebenfalls an und sind feste Tests: CSV mit zwei Spalten in Anführungszeichen, Spalte „Alter“, unbekannte Überschriften, „Kostenträger:“ über einem Tabellenkopf mit IK.
 
 ## Erledigt mit v1.4.0
 
