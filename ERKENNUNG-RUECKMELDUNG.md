@@ -2,13 +2,36 @@
 
 Aufgefallen im Anonymitäts-Check. Alle Beispiele sind erfunden. `⇥` steht für einen Tabulator, `⏎` für einen Zeilenumbruch.
 
-**Stand v1.4.2 (29.12.2026):** Von 20 Fällen sind 19 erledigt, zuletzt Nr. 20. Nr. 16 bleibt wie erwartet. Neue Fälle gibt es nicht.
+**Stand v1.5.0 (30.12.2026):** Nr. 1 bis 20 sind bis auf Nr. 16 erledigt und mit v1.5.0 unverändert. Neu sind Nr. 21 bis 28. Am wichtigsten sind Nr. 21 und 22: falsche Treffer mit der Stufe sicher.
 
 ## Offen
 
-| Nr. | Text | Erwartet | Tatsächlich mit v1.4.2 |
+Alle Beispiele liefen durch das Werkzeug, als .txt und .docx, in beiden Kontexten. Das Ergebnis war jeweils gleich, abgesehen von PATIENT und PERSON.
+
+**Falsche Treffer, neu mit v1.5.0** (v1.4.2 meldete diese Stellen nicht)
+
+| Nr. | Text | Erwartet | Tatsächlich mit v1.5.0 |
 |---|---|---|---|
-| 16 | `Frau Holle ist ein Märchen.` | kaum vermeidbar, nur zur Kenntnis | PATIENT „Holle“, im allgemeinen Kontext PERSON, Stufe wahrscheinlich |
+| 21 | `Einrichtung: neue Möbel für das Büro`, `Einrichtung: siehe Anleitung`, `Träger: Stahlträger HEB 200` | nichts, zumindest nicht sicher | EINRICHTUNG mit dem ganzen Wert, **sicher** |
+| 22 | `App. 12 Tabletten täglich`, `Die Apparat 3000 Serie wird eingestellt.`, `Probe 12345 Stück entnommen`, `DVR 123 Kanäle` | nichts | TELEFON „12“ und „3000“, AUFTRAGSNUMMER „12345“, VORGANGSNUMMER „123“, alle **sicher** |
+| 23 | `Der Hotel Preis ist hoch.`, `Bäckerei Produkte im Angebot`, `Die Tagespflege Kosten steigen.`, `Die Bewohner kommen ins Haus Montag früh.` | nichts | EINRICHTUNG „Hotel Preis“, „Bäckerei Produkte“, „Die Tagespflege Kosten“, „Haus Montag“, wahrscheinlich |
+| 24 | `Fahrer bei Glatteis verunglückt` | nichts | ARBEITGEBER „Glatteis“, wahrscheinlich |
+| 25 | `Die Anzeige ist Reiter und Liste zugleich.`, `Sozialanamnese: Rollator, Treppenlifter` | nichts | BERUF „Reiter“ und „Treppenlifter“, wahrscheinlich. „Reiter“ (Register) fiel in echten Sachtexten auf. |
+
+Vorschläge: Nr. 21 nur bei Eigenname oder Einrichtungswort sicher, sonst unsicher. Nr. 22 nicht, wenn ein Wort wie „Tabletten“ oder „Stück“ direkt auf die Zahl folgt. Nr. 23 nicht bei gewöhnlichen Wörtern und Wochentagen.
+
+**Übersehen oder unvollständig** (mit v1.4.2 ebenso)
+
+| Nr. | Text | Erwartet | Tatsächlich mit v1.5.0 |
+|---|---|---|---|
+| 26 | `Versichert bei der BKK Talaue.` | KRANKENKASSE „BKK Talaue“ | KRANKENKASSE „BKK“. Mit Komma oder ohne Satzzeichen dahinter stimmt es, vermutlich stört der Punkt in der Vorausschau `(?![\p{L}\p{N}.])`. |
+| 27 | `Er arbeitet als Schornsteinfeger.`, `Er arbeitet als Hufschmied.` | BERUF | nichts. Beide Wörter fehlen in der neuen Liste. Nach „Beruf:“ werden sie gefunden. |
+| 28 | `Vielen Dank, Henrike Seefeld`, `Danke, Ottokar Wiesengrund, Wohnbereich 2` | PERSON mit ganzem Namen | PERSON „Henrike“ (unsicher) und ORT „Seefeld“; beim zweiten nichts, obwohl eine Rolle folgt |
+
+**Zur Kenntnis, älter als v1.5.0:**
+- Die Überschrift „Charge“ in `Name⇥Charge⏎Klara Birkenfeld⇥X12` gilt weiter als Person, sicher.
+- `Techniker bei Siemens …` ergibt KRANKENKASSE „Techniker“, sicher.
+- Nr. 16, `Frau Holle ist ein Märchen.`: PATIENT „Holle“, im allgemeinen Kontext PERSON, wahrscheinlich. Kaum vermeidbar.
 
 ## Nr. 19 an der Ursache behoben
 

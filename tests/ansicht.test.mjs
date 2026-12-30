@@ -82,6 +82,8 @@ export async function ausfuehren() {
         const f = await p.textContent(".dk-fuss");
         g.pruefe("Fußzeile: Lizenzen (mit Wortlisten aus personendaten-erkennung), Quellcode, Impressum, Datenschutz",
           ["pdf.js", "fflate", "Inter", "Outfit", "personendaten-erkennung", "Quellcode (MIT)", "Impressum", "Datenschutz"].every((x) => f.includes(x)));
+        const beruf = p.locator("#lizenzen li", { hasText: "Berufsbezeichnungen" });
+        g.pruefe("Lizenzen: Berufeliste mit Quelle Wikidata und CC0", /Wikidata.*Creative Commons Zero 1\.0/s.test(await beruf.textContent()) && await beruf.locator('a[href="https://creativecommons.org/publicdomain/zero/1.0/deed.de"]').count() === 1);
         await pruefen("lizenzen");
       }
       await p.close();

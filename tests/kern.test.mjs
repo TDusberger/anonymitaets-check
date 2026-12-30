@@ -256,6 +256,29 @@ export async function ausfuehren() {
   }
   hat(await pruefen(lesen("text", "x.txt", utf8("Name\tFallnummer\nHenrike Seefeld\t4711555")), "x.txt"), "FALLNUMMER", "4711555", "Zeile 2", { sicherheit: "sicher" });
 
+  // Neu mit v1.5.0: Einrichtungen, Arbeitgeber, Berufe (Liste aus Wikidata), Initialen, Nummern – [Text, Treffer mit Stufe im Kontext Medizin]
+  g.abschnitt("Neue Funde ab personendaten-erkennung v1.5.0");
+  for (const [text, soll] of [
+    ["Sie zog in die Residenz Am Park.", "EINRICHTUNG Residenz Am Park wahrscheinlich"],
+    ["Einrichtung: Wohnstift Sonnenhang", "EINRICHTUNG Wohnstift Sonnenhang sicher"],
+    ["Die Bewohnerin lebt seit März im Haus Morgenrot.", "EINRICHTUNG Haus Morgenrot wahrscheinlich"],
+    ["Er spielt beim TSV Lindental 1899 Handball.", "EINRICHTUNG TSV Lindental 1899 wahrscheinlich"],
+    ["Verkäuferin bei Kaufhaus Ulmenhof", "ARBEITGEBER Kaufhaus Ulmenhof wahrscheinlich"],
+    ["Sie ist Glasbläserin.", "BERUF Glasbläserin wahrscheinlich"],
+    ["Patientin G.H. klagt über Schwindel.", "PATIENT G.H. wahrscheinlich"],
+    ["Rückfragen unter App. 4471", "TELEFON 4471 sicher"],
+    ["Verlegt auf Station G 3 B", "STATION G 3 B sicher"],
+    ["Im Haus der Tochter gibt es keine Treppen.", ""],
+    ["Mitte des Monats kommt die Lieferung.", ""],
+  ]) {
+    const ist = (await pruefen(lesen("text", "x.txt", utf8(text)), "x.txt")).treffer.map((t) => `${t.art} ${t.text} ${t.sicherheit}`).join("|");
+    g.pruefe(text, ist === soll, ist === soll ? "" : ist || "nichts");
+  }
+
+  const ex = await pruefen(lesen("text", "x.txt", utf8("Einrichtung: Wohnstift Sonnenhang\nVerkäuferin bei Kaufhaus Ulmenhof\nSie ist Glasbläserin.")), "x.txt");
+  const exl = { datei: "x.txt", datum: new Date(2026, 11, 30), pruefung: ex, abgehakt: new Set() };
+  g.pruefe("Export: Einrichtung, Arbeitgeber, Beruf mit Stufe", ['"Einrichtung";"Wohnstift Sonnenhang";"Zeile 1";"sicher"', '"Arbeitgeber";"Kaufhaus Ulmenhof";"Zeile 2";"wahrscheinlich"', '"Beruf";"Glasbläserin";"Zeile 3";"wahrscheinlich"'].every((x) => alsCsv(exl).includes(x)) && ["Wohnstift Sonnenhang", "Kaufhaus Ulmenhof", "Glasbläserin"].every((x) => alsText(exl).includes(x)));
+
   g.abschnitt("Zusammenfassung");
   const leer = await laden("harmlos.txt");
   // Nachgebaute Prüfung: „M“ = versteckte Angabe, sonst Treffer im Text

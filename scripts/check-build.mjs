@@ -21,7 +21,7 @@ if (!existsSync(join(OUT, "index.html"))) { console.error("✗ dist/index.html f
 const dateien = readdirSync(OUT, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name).replaceAll("\\", "/").slice(OUT.length + 1));
 const text = (d) => readFileSync(join(OUT, d), "utf8");
 const istText = (d) => /\.(html|js|css|svg|json|txt)$/.test(d);
-const WORTLISTE = /^assets\/(worker|haeufige-woerter|fachwoerter-[\w-]+?|arzneimittel|englisch|namensbremse|dist)-[\w-]{8}\.js$/;
+const WORTLISTE = /^assets\/(worker|haeufige-woerter|fachwoerter-[\w-]+?|arzneimittel|englisch|namensbremse|berufe-wikidata|dist)-[\w-]{8}\.js$/;
 const html = text("index.html");
 
 // ---- 1) externe Ressourcen, Netzwerk, eval ----
@@ -59,7 +59,10 @@ const pdfWorker = dateien.filter((d) => /^assets\/pdf\.worker\.min-[\w-]+\.js$/.
 if (pdfWorker.length !== 1) fehler("pdf.js-Worker: genau eine eigene Datei erwartet");
 else if (text(pdfWorker[0]) !== readFileSync("node_modules/pdfjs-dist/build/pdf.worker.min.mjs", "utf8") || anzahlExporte(text(pdfWorker[0])) !== 1) fehler("pdf.js-Worker weicht vom Original ab");
 if (dateien.filter((d) => /^assets\/worker-[\w-]+\.js$/.test(d)).length !== 1) fehler("eigener Worker fehlt");
-if (dateien.filter((d) => WORTLISTE.test(d)).length < 9) fehler("Wortlisten der Erkennung fehlen");
+// Jede Wortliste, die das Paket nachlädt, muss als eigene Datei ausgeliefert werden (und als Wortliste bekannt sein)
+const nachgeladen = [...readFileSync("node_modules/personendaten-erkennung/dist/stufe1/werkzeuge.js", "utf8").matchAll(/import\('\.\.\/woerterbuecher\/([\w-]+)\.js'\)/g)].map((m) => m[1]);
+if (nachgeladen.length < 9) fehler("nachgeladene Wortlisten des Pakets nicht gefunden");
+for (const n of nachgeladen) if (!dateien.some((d) => d.startsWith(`assets/${n}-`) && WORTLISTE.test(d))) fehler(`Wortliste fehlt oder ist unbekannt: ${n}`);
 const start = [...html.matchAll(/(?:src|href)="\/(assets\/[^"]+\.js)"/g)].map((m) => m[1]);
 if (!start.length) fehler("Startdatei fehlt");
 for (const d of start) if (/ladeWoerterbuecher|Mod 97/.test(text(d))) fehler(`${d}: Erkennung steckt in der Startdatei (soll nur im Worker laufen)`);

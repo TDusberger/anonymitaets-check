@@ -27,6 +27,7 @@ export async function ausfuehren() {
 
     g.abschnitt("Start");
     g.pruefe("nur Dateien vom eigenen Server, alle gefunden", anfragen.every((u) => u.startsWith(s.url)) && s.protokoll.every((x) => x.status === 200), s.protokoll.filter((x) => x.status !== 200).map((x) => x.pfad).join());
+    g.pruefe("Berufeliste kommt vom eigenen Server, schon beim Start", anfragen.filter((u) => u.startsWith(`${s.url.replace(/\/$/, "")}/assets/berufe-wikidata-`)).length === 1);
     g.pruefe("zwei Worker laufen (Erkennung und pdf.js)", p.workers().length === 2 && p.workers().some((w) => /\/worker-/.test(w.url())) && p.workers().some((w) => /pdf\.worker/.test(w.url())));
     g.pruefe("Schriften Inter und Outfit", await p.evaluate(() => document.fonts.check('400 16px "Inter"') && document.fonts.check('300 30px "Outfit"')));
     g.pruefe("Dauerhinweis sichtbar", /keine Garantie.*übersehen.*Zimmer 3/s.test(await p.textContent(".grenzen")) && await p.isVisible(".grenzen"));
@@ -74,6 +75,9 @@ export async function ausfuehren() {
       if (ist.sort().join("|") !== erwartet.sort().join("|")) abweichend.push(`Nr. ${nr}: ${ist.join(" | ") || "nichts"}`);
     }
     g.pruefe(`${FAELLE.length} Texte, Art und Wert wie erwartet`, !abweichend.length, abweichend.join("; "));
+    await laden("", datei("arbeit.txt", "Einrichtung: Wohnstift Sonnenhang\nVerkäuferin bei Kaufhaus Ulmenhof\nSie ist Glasbläserin."));
+    const gruppen = await p.locator(".art h3").allTextContents(), chips = (await p.locator(".chip").allTextContents()).join("|");
+    g.pruefe("Einrichtung, Arbeitgeber und Beruf: Gruppe und Filter", ["Einrichtung", "Arbeitgeber", "Beruf"].every((x) => gruppen.filter((h) => h.trim().startsWith(x)).length === 1 && chips.includes(x)), gruppen.join("|"));
     await laden("", datei("konto.txt", "Konto 532013000, BLZ 37040044\nKundennummer 4711882"));
     await p.click('.chip:has-text("Kontonummer")');
     g.pruefe("Kontonummer: eigene Gruppe und Filter", await p.locator(".art").count() === 1 && /^Kontonummer oder BLZ\s*2$/.test((await text(".art h3")).trim()), await text(".art h3"));
@@ -275,8 +279,9 @@ export async function ausfuehren() {
     // Wortlisten nicht ladbar: verständliche Meldung statt „nichts gefunden“
     s.gesperrt = false;
     const p2 = await kontext.newPage();
-    await p2.route(/assets\/(haeufige|fachwoerter|arzneimittel|englisch|namensbremse)/, (r) => r.abort());
-    await kontext.route(/assets\/(haeufige|fachwoerter|arzneimittel|englisch|namensbremse)/, (r) => r.abort());
+    // Eine fehlende Liste genügt: die Berufe
+    await p2.route(/assets\/berufe-wikidata/, (r) => r.abort());
+    await kontext.route(/assets\/berufe-wikidata/, (r) => r.abort());
     await p2.goto(s.url);
     await p2.setInputFiles("#dateiwahl", join(FIX, "brief.txt"));
     await p2.waitForSelector("#fehler:not([hidden])", { timeout: 20_000 });

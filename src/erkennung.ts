@@ -3,7 +3,7 @@ import { erstelleSitzung, ladeWoerterbuecher, type Fund } from "personendaten-er
 import type { Block, Kontext, Spanne, Treffer } from "./modell.ts";
 
 /**
- * Bis zu dieser Länge geht ein Dokument in einem Aufruf an das Paket (2 MB dichter Text: 2 bis 5 s, siehe
+ * Bis zu dieser Länge geht ein Dokument in einem Aufruf an das Paket (2 MB dichter Text: 2 bis 8 s, siehe
  * tests/laufzeit.mjs). Längere laufen als Sitzung in Stücken, mit Fortschritt und Abbrechen dazwischen.
  */
 export const EIN_AUFRUF = 2_000_000;
