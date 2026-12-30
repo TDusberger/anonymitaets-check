@@ -6,8 +6,10 @@ import { alsCsv, alsText } from "../src/export.ts";
 import { formatErkennen } from "../src/format/erkennen.ts";
 import { textDekodieren, trennzeichen } from "../src/format/text.ts";
 import { lesen, pruefen as pruefenMit } from "../src/pruefen.ts";
-import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
+import { getDocument, OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { seitentextBauen, trennen } from "../src/format/pdftext.ts";
+import { paareLesen } from "../src/format/unterschneidung.ts";
+import { breitenMesser, glyphenbreiten } from "../src/format/zellen.ts";
 import { bilderFinden } from "../src/format/pdfbilder.ts";
 import { ARTEN, arten, inhaltUngeprueft, NICHTS, reihenfolge, STUFEN, stufenRang, zusammenfassung } from "../src/texte.ts";
 import { ERSETZ_TYPEN, SICHERHEITEN } from "personendaten-erkennung";
@@ -15,7 +17,7 @@ import { FIX, gruppe, PROJEKT } from "./hilfen.mjs";
 import { gruppieren } from "../src/liste.ts";
 import { inhaltVon } from "../src/modell.ts";
 import { allgemein, FAELLE, istTabelle } from "./rueckmeldung.mjs";
-import { wordAusText } from "./testdateien.mjs";
+import { TJ_ZEILEN, tjSpalten, wordAusText } from "./testdateien.mjs";
 
 // Wo nichts anderes steht, im Kontext Medizin geprüft (dort sind PATIENT und PERSON unterscheidbar)
 const pruefen = (inhalt, name, kontext = "medizin") => pruefenMit(inhalt, name, kontext);
@@ -80,8 +82,8 @@ export async function ausfuehren() {
   g.pruefe("Summe steht in der Zusammenfassung", zusammenfassung(u).luecken === "Nicht geprüft: 6 Bilder, 1 gelöschtes Bild (noch enthalten), 1 SmartArt-Grafik, 2 Diagramme, 1 eingefügtes Teildokument, 1 eingebettetes Objekt, 1 enthaltene Datei. Bitte selbst ansehen.", zusammenfassung(u).luecken);
 
   g.abschnitt("Bilder zählen (PDF)");
-  const OPS = Object.fromEntries(["save", "restore", "transform", "paintFormXObjectBegin", "paintFormXObjectEnd", "beginAnnotation", "endAnnotation", "paintImageXObject", "paintInlineImageXObject", "paintImageMaskXObject", "paintInlineImageXObjectGroup", "paintImageMaskXObjectGroup", "paintImageXObjectRepeat", "paintImageMaskXObjectRepeat"].map((n, i) => [n, i + 1]));
-  const bilder = (...b) => bilderFinden({ fnArray: b.map(([n]) => OPS[n]), argsArray: b.map(([, ...a]) => a) }, OPS).map((r) => [r.x1, r.y1, r.x2, r.y2].join());
+  const NR = Object.fromEntries(["save", "restore", "transform", "paintFormXObjectBegin", "paintFormXObjectEnd", "beginAnnotation", "endAnnotation", "paintImageXObject", "paintInlineImageXObject", "paintImageMaskXObject", "paintInlineImageXObjectGroup", "paintImageMaskXObjectGroup", "paintImageXObjectRepeat", "paintImageMaskXObjectRepeat"].map((n, i) => [n, i + 1]));
+  const bilder = (...b) => bilderFinden({ fnArray: b.map(([n]) => NR[n]), argsArray: b.map(([, ...a]) => a) }, NR).map((r) => [r.x1, r.y1, r.x2, r.y2].join());
   g.pruefe("verschachtelte Lage", bilder(["save"], ["transform", 2, 0, 0, 2, 10, 10], ["paintFormXObjectBegin", [1, 0, 0, 1, 5, 5], null], ["transform", 50, 0, 0, 40, 0, 0], ["paintImageXObject", "a"], ["paintFormXObjectEnd"], ["restore"]).join() === "20,20,120,100");
   g.pruefe("Wiederholung und Gruppe", bilder(["paintImageXObjectRepeat", "a", 20, 20, [0, 0, 100, 0]]).length === 2 && bilder(["paintInlineImageXObjectGroup", {}, [{ transform: [20, 0, 0, 20, 0, 0] }, { transform: [20, 0, 0, 20, 0, 90] }]]).length === 2);
   g.pruefe("Stempel als Anmerkung", bilder(["beginAnnotation", "1", [0, 0, 50, 50], [50, 0, 0, 50, 100, 100], [1, 0, 0, 1, 0, 0]], ["paintImageXObject", "a"], ["endAnnotation"]).join() === "100,100,150,150");
@@ -91,32 +93,53 @@ export async function ausfuehren() {
   g.abschnitt("PDF-Tabellen mit leeren Zellen (Nr. 18 und 19)");
   const elementeVon = async (b) => {
     const auftrag = getDocument({ data: new Uint8Array(b), verbosity: 0, useSystemFonts: true }), d = await auftrag.promise, seiten = [];
-    for (let i = 1; i <= d.numPages; i++) seiten.push((await (await d.getPage(i)).getTextContent()).items.filter((x) => "str" in x));
+    for (let i = 1; i <= d.numPages; i++) {
+      const s = await d.getPage(i), e = (await s.getTextContent()).items.filter((x) => "str" in x), befehle = await s.getOperatorList();
+      seiten.push(Object.assign(e, { glyphen: { breite: breitenMesser(glyphenbreiten(OPS, befehle)), paare: paareLesen(OPS, befehle) } }));
+    }
     await auftrag.destroy();
     return seiten;
   };
   const zeigen = (t) => t.replace(/\t/g, "⇥").replace(/\n/g, "⏎");
   const SOLL19 = "Name⇥Station⇥Zimmer⇥Fallnummer⇥Telefon⏎Klara Birkenfeld⇥3⇥12⇥4711882⇥030 23125123⏎⇥⇥⇥4711999⏎⇥4C⏎Ottokar Wiesengrund⇥⇥17⇥4711777⏎⇥⇥⇥⇥030 23125999⏎Henrike Seefeld⇥⇥⇥4711555⏎Konrad Ulmenhof⇥4⇥11⇥4711883⇥030 23125124";
   const grundtext = (e) => trennen(e).map((t) => t.trenner + t.element.str).join(""); // Text ohne Spaltenerkennung
-  const stueckeStimmen = (s, e) => s.stuecke.length === trennen(e).length && s.stuecke.every((x) => s.text.startsWith(x.element.str, x.start)) && new Set(s.stuecke.map((x) => x.element)).size === s.stuecke.length;
-  for (const n of ["halbleer", "eng", "rechtsbuendig", "gedreht", "mitText"]) {
-    const [e] = await elementeVon(bytes(`tabellen/${n}.pdf`)), s = seitentextBauen(e), t = zeigen(s.text);
+  // Jedes Zeichen genau einmal; geteilte Stücke liegen nebeneinander und ergeben zusammen das Stück von pdf.js
+  const ohneLeer = (t) => t.replace(/\s/g, "");
+  const stueckeStimmen = (s, e) => s.stuecke.every((x) => s.text.startsWith(x.element.str, x.start)) && s.stuecke.every((x, i) => !i || x.start >= s.stuecke[i - 1].start + s.stuecke[i - 1].element.str.length)
+    && s.stuecke.map((x) => ohneLeer(x.element.str)).join("") === trennen(e).map((x) => ohneLeer(x.element.str)).join("");
+  const ABSTAENDE = [2, 4, 6, 12].flatMap((a) => [`abstand${a}`, `abstand${a}gedreht`, `tj${a}`, ...(a > 2 ? [`abstand${a}rechts`] : [])]);
+  const RUMPF = (t) => t.replace(/^Stationsliste vom 02\.05\.2025⏎|⏎Erstellt von der Stationsleitung\.$/g, "");
+  for (const n of ["halbleer", "eng", "rechtsbuendig", "gedreht", "mitText", ...ABSTAENDE]) {
+    const [e] = await elementeVon(bytes(`tabellen/${n}.pdf`)), s = seitentextBauen(e, e.glyphen), t = RUMPF(zeigen(s.text));
     g.pruefe(`${n}: ein Tabulator je Spalte, auch vor leeren Zellen`, n === "mitText" ? t.includes(`⏎${SOLL19}⏎`) && t.split(SOLL19).every((x) => zeigen(grundtext(e)).includes(x)) : t === SOLL19, t === SOLL19 || n === "mitText" ? "" : t);
     g.pruefe(`${n}: jedes Textstück genau einmal, an seiner Stelle`, stueckeStimmen(s, e));
     if (n === "mitText") continue;
-    const p = await pruefen({ format: "PDF", bloecke: [{ bereich: "text", ort: "Seite 1", gruppe: "seite1", text: s.text, seite: 1, zeilenZaehlen: true }], meta: [], hinweise: [], ungeprueft: [] }, "x.pdf");
+    const p = await pruefen({ format: "PDF", bloecke: [{ bereich: "text", ort: "Seite 1", gruppe: "seite1", text: t.replace(/⇥/g, "\t").replace(/⏎/g, "\n"), seite: 1, zeilenZaehlen: true }], meta: [], hinweise: [], ungeprueft: [] }, "x.pdf");
     const ist = (z) => p.treffer.filter((x) => x.ort === `Seite 1, Zeile ${z}`).map((x) => `${x.art} ${x.text} ${x.sicherheit}`).join("|");
     g.pruefe(`${n}: richtige Art und Sicherheit in jeder halbleeren Zeile`, ist(3) === "FALLNUMMER 4711999 sicher" && ist(4) === "STATION 4C sicher" && ist(5) === "PATIENT Ottokar Wiesengrund sicher|ZIMMER 17 sicher|FALLNUMMER 4711777 sicher" && ist(6) === "TELEFON 030 23125999 sicher" && ist(8) === "PATIENT Konrad Ulmenhof sicher|STATION 4 sicher|ZIMMER 11 sicher|FALLNUMMER 4711883 sicher|TELEFON 030 23125124 sicher", [3, 4, 5, 6, 7, 8].map(ist).join(" / "));
   }
-  for (const n of ["fliesstext", "zweispaltig", "brief", "formular", "zweiSpalten", "ohneKopf", "eineZeile", "sehrEng", "../brief", "../bilder", "../zeichen"]) {
-    const alle = await elementeVon(bytes(`tabellen/${n}.pdf`));
-    g.pruefe(`${n.replace("../", "")}: keine Tabelle, zeichengleich`, alle.every((e) => seitentextBauen(e).text === grundtext(e)) && alle.some((e) => grundtext(e).length > 20));
+  // Lage: Die geteilten Zellen stehen genau dort, wo tjPdf sie gezeichnet hat (pdf.js liefert „030 23125123“ in zwei Stücken: dann zählt das erste)
+  for (const a of [2, 4]) {
+    const [e] = await elementeVon(bytes(`tabellen/tj${a}.pdf`)), xs = tjSpalten(TJ_ZEILEN, a), s = seitentextBauen(e, e.glyphen);
+    const falsch = TJ_ZEILEN.flatMap((z, i) => z.flatMap((c, k) => (!c || s.stuecke.some(({ element: x }) => (x.str === c || x.str === c.split(" ")[0]) && Math.abs(x.transform[4] - xs[k]) < 0.1 && Math.abs(x.transform[5] - (750 - 14 * i)) < 0.1 && Math.abs(x.width - 6.6 * x.str.length) < 0.1) ? [] : [c])));
+    g.pruefe(`tj${a}: jede Zelle an ihrer gezeichneten Stelle`, !falsch.length && e.some((x) => /Station Zimmer/.test(x.str)), falsch.join());
   }
-  const nachbar = join(PROJEKT, "..", "anonymisierer", "src", "einlesen", "zeilen.ts"), lf = (d) => readFileSync(d, "utf8").replace(/\r\n/g, "\n");
-  const teile = lf(join(PROJEKT, "src", "format", "spalten.ts")).split("// ⎯⎯ Ende der Kopie")[0].split("// ⎯⎯ Kopie\n").slice(1).map((x) => x.trim());
-  g.pruefe("Spaltenerkennung: kopierte Abschnitte vorhanden", teile.length === 9);
-  // Nur Auskunft: Dort kann gerade gearbeitet werden
-  if (existsSync(nachbar)) console.log(teile.every((x) => lf(nachbar).includes(x)) ? "  · Spaltenerkennung ist gleich der Fassung im anonymisierer" : "  ! Spaltenerkennung weicht von der Fassung im anonymisierer ab");
+  const [un] = await elementeVon(bytes("tabellen/abstand2.pdf")), te = [...un.glyphen.paare].find(([k]) => k.endsWith("\nTe"));
+  g.pruefe("Unterschneidung „Te“ aus den Zeichenbefehlen gelesen", te && te[1] < -90 && te[1] > -130, te?.[1]);
+  // Grenzen: Diese engen Tabellen werden nicht erkannt, der Text bleibt wie bisher
+  for (const n of ["fliesstext", "zweispaltig", "brief", "formular", "zweiSpalten", "ohneKopf", "eineZeile", "blocksatz", "zweispaltigBlocksatz", "zweiSpaltenEng", "zweiSpaltenRechts", "wieLeerzeichen", "telefonRechts", "abstand2rechts", "../brief", "../bilder", "../zeichen"]) {
+    const alle = await elementeVon(bytes(`tabellen/${n}.pdf`));
+    g.pruefe(`${n.replace("../", "")}: keine Tabelle, zeichengleich`, alle.every((e) => seitentextBauen(e, e.glyphen).text === grundtext(e)) && alle.some((e) => grundtext(e).length > 20));
+  }
+  const nachbar = join(PROJEKT, "..", "anonymisierer", "src", "einlesen"), lf = (d) => readFileSync(d, "utf8").replace(/\r\n/g, "\n");
+  const kopie = (d) => lf(join(PROJEKT, "src", "format", d)).split("// ⎯⎯ Ende der Kopie")[0].split("// ⎯⎯ Kopie\n").slice(1).map((x) => x.trim());
+  for (const [eigen, dort, zahl] of [["spalten.ts", "zeilen.ts", 9], ["zellen.ts", "zellen.ts", 1]]) {
+    const teile = kopie(eigen);
+    g.pruefe(`${eigen}: kopierte Abschnitte vorhanden`, teile.length === zahl);
+    // Nur Auskunft: Dort kann gerade gearbeitet werden. zellen.ts ist eine ganze Datei und muss auch am Ende gleich sein
+    const quelle = join(nachbar, dort);
+    if (existsSync(quelle)) console.log((eigen === "zellen.ts" ? teile[0] === lf(quelle).trim() : teile.every((x) => lf(quelle).includes(x))) ? `  · ${eigen} ist gleich der Fassung im anonymisierer` : `  ! ${eigen} weicht von der Fassung im anonymisierer ab`);
+  }
 
   g.abschnitt("Dateiname");
   const dn = await laden("Arztbrief_Ludwig_Brandstätter_030-23125123.txt");
@@ -260,7 +283,9 @@ export async function ausfuehren() {
   g.abschnitt("Neue Funde ab personendaten-erkennung v1.5.0");
   for (const [text, soll] of [
     ["Sie zog in die Residenz Am Park.", "EINRICHTUNG Residenz Am Park wahrscheinlich"],
-    ["Einrichtung: Wohnstift Sonnenhang", "EINRICHTUNG Wohnstift Sonnenhang sicher"],
+    // seit v1.5.2 sicher nur mit Einrichtungswort und bekanntem Eigennamen
+    ["Einrichtung: Seniorenheim Lindental", "EINRICHTUNG Seniorenheim Lindental sicher"],
+    ["Einrichtung: Wohnstift Sonnenhang", "EINRICHTUNG Wohnstift Sonnenhang wahrscheinlich"],
     ["Die Bewohnerin lebt seit März im Haus Morgenrot.", "EINRICHTUNG Haus Morgenrot wahrscheinlich"],
     ["Er spielt beim TSV Lindental 1899 Handball.", "EINRICHTUNG TSV Lindental 1899 wahrscheinlich"],
     ["Verkäuferin bei Kaufhaus Ulmenhof", "ARBEITGEBER Kaufhaus Ulmenhof wahrscheinlich"],
@@ -277,7 +302,7 @@ export async function ausfuehren() {
 
   const ex = await pruefen(lesen("text", "x.txt", utf8("Einrichtung: Wohnstift Sonnenhang\nVerkäuferin bei Kaufhaus Ulmenhof\nSie ist Glasbläserin.")), "x.txt");
   const exl = { datei: "x.txt", datum: new Date(2026, 11, 30), pruefung: ex, abgehakt: new Set() };
-  g.pruefe("Export: Einrichtung, Arbeitgeber, Beruf mit Stufe", ['"Einrichtung";"Wohnstift Sonnenhang";"Zeile 1";"sicher"', '"Arbeitgeber";"Kaufhaus Ulmenhof";"Zeile 2";"wahrscheinlich"', '"Beruf";"Glasbläserin";"Zeile 3";"wahrscheinlich"'].every((x) => alsCsv(exl).includes(x)) && ["Wohnstift Sonnenhang", "Kaufhaus Ulmenhof", "Glasbläserin"].every((x) => alsText(exl).includes(x)));
+  g.pruefe("Export: Einrichtung, Arbeitgeber, Beruf mit Stufe", ['"Einrichtung";"Wohnstift Sonnenhang";"Zeile 1";"wahrscheinlich"', '"Arbeitgeber";"Kaufhaus Ulmenhof";"Zeile 2";"wahrscheinlich"', '"Beruf";"Glasbläserin";"Zeile 3";"wahrscheinlich"'].every((x) => alsCsv(exl).includes(x)) && ["Wohnstift Sonnenhang", "Kaufhaus Ulmenhof", "Glasbläserin"].every((x) => alsText(exl).includes(x)));
 
   g.abschnitt("Zusammenfassung");
   const leer = await laden("harmlos.txt");

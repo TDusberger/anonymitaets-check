@@ -1,10 +1,11 @@
 // Tabellen mit leeren Zellen in PDF-Seiten: Spalten an gleichen Positionen über mehrere Zeilen.
-// Kopie aus dem Projekt anonymisierer (src/einlesen/zeilen.ts, Commit c8769e6), dort hervorgegangen aus pdf-zu-bild
+// Kopie aus dem Projekt anonymisierer (src/einlesen/zeilen.ts, Commit f880b30), dort hervorgegangen aus pdf-zu-bild
 // (src/schwaerzen/text.ts, Commit 0967180). Die Abschnitte zwischen den Marken „⎯⎯“ sind unverändert, nicht hier ändern;
 // eigen sind nur Wort und tabellenMitLage. tests/kern.test.mjs vergleicht sie mit dem Nachbarprojekt, falls vorhanden.
 //
 // Nur Tabellen mit Kopf, mindestens drei Spalten und mindestens zwei Zeilen darunter. Eine Feldzeile („Gesamtbetrag:“)
 // beendet die Tabelle. Läge ein Tabulator in einer Zelle, ist es keine Tabelle. Im Zweifel keine Tabelle.
+// Sehr enge Spalten: siehe spaltenanfang und zellen.ts.
 
 /** Textstück mit Lage: y ist die Grundlinie (nach unten wachsend), hoehe die Schriftgröße. */
 export interface Wort { text: string; x: number; y: number; breite: number; hoehe: number }
@@ -92,6 +93,8 @@ const rechtsVon = (w: Wort) => w.x + w.breite;
 const GLEICH = 0.2;
 /** freier Bereich der ersten Zeile: mindestens so viele übliche Leerzeichen */
 const FREI_LEER = 1.6;
+/** freier Bereich der ersten Zeile an einer von den übrigen Zeilen bestätigten Spaltengrenze (Schriftgrößen) */
+const ENG = 0.1;
 
 /** Freie x-Bereiche minus die Ausdehnung der Wörter einer Zeile; zu schmale Reste fallen weg. */
 function abziehen(frei: Bereich[], z: Zeile): Bereich[] {
@@ -142,7 +145,11 @@ function tabellenFinden(zeilen: Zeile[], leer: number): Tabelle[] {
   for (let i = 0; i < zeilen.length; i++) {
     const start = zeilen[i];
     if (start.worte.length < 2) continue;
-    let frei = start.worte.slice(1).map((w, k): Bereich => [rechtsVon(start.worte[k]), w.x]).filter(([a, b]) => b - a >= Math.max(0.15, FREI_LEER * leer) * start.hoehe);
+    const breitGenug = (a: number, b: number) => b - a >= Math.max(0.15, FREI_LEER * leer) * start.hoehe;
+    let frei = start.worte
+      .slice(1)
+      .map((w, k): Bereich => [rechtsVon(start.worte[k]), w.x])
+      .filter(([a, b], k) => breitGenug(a, b) || (b - a >= ENG * start.hoehe && spaltenanfang(zeilen, i, start.worte[k + 1])));
     let j = i + 1;
     for (; j < zeilen.length && frei.length; j++) {
       const z = zeilen[j];
@@ -166,6 +173,27 @@ function tabellenFinden(zeilen: Zeile[], leer: number): Tabelle[] {
     i = j - 1;
   }
   return aus;
+}
+
+/**
+ * Sehr enge Spalten (Auftrag 31): Die Lücke im Kopf ist kaum breiter als ein Leerzeichen („Station Zimmer Fallnummer“
+ * bei 2 bis 4 pt Spaltenabstand). Sie gilt trotzdem als möglicher freier Bereich, wenn das Wort danach an einer
+ * Spaltengrenze steht, die die übrigen Zeilen desselben Blocks bestätigen: In mindestens zwei von ihnen beginnt ein Wort
+ * nach einer Lücke an derselben Stelle oder endet dort, wo es endet (rechtsbündige Zahlen). Ob daraus eine Tabelle wird,
+ * entscheiden wie bisher bestaetigt, istKopf und die übrigen Bedingungen von tabellenFinden.
+ */
+function spaltenanfang(zeilen: Zeile[], i: number, w: Wort): boolean {
+  const h = zeilen[i].hoehe;
+  let anfaenge = 0;
+  let enden = 0;
+  for (let j = i + 1; j < zeilen.length && j <= i + 40; j++) {
+    const z = zeilen[j];
+    const dy = z.y - zeilen[j - 1].y;
+    if (z.absatz || dy <= 0 || dy > 3 * Math.max(z.hoehe, zeilen[j - 1].hoehe)) break; // Ende des Blocks
+    if (z.worte.some((x, k) => k > 0 && lueckeVor(z, k) > LEERZEICHEN && Math.abs(x.x - w.x) <= GLEICH * h)) anfaenge++;
+    if (z.worte.some((x) => Math.abs(rechtsVon(x) - rechtsVon(w)) <= GLEICH * h && x.x > w.x - 2 * h)) enden++;
+  }
+  return anfaenge >= 2 || enden >= 2;
 }
 
 const spalteVon = (grenzen: Bereich[], w: Wort) => grenzen.filter(([, b]) => b <= w.x + 0.05 * w.hoehe).length;

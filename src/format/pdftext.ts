@@ -1,8 +1,12 @@
 // Aus dem Projekt pdf-zu-bild (src/schwaerzen/text.ts, Commit aa802c1). Neu dazu: Tabellen mit leeren Zellen nach der
-// Spaltenerkennung aus anonymisierer (src/einlesen/zeilen.ts, Commit c8769e6), siehe spalten.ts.
+// Spaltenerkennung aus anonymisierer (src/einlesen/zeilen.ts und zellen.ts, Commit f880b30), siehe spalten.ts und zellen.ts.
 // Seitentext aus der Textebene des PDFs zusammensetzen und Textstellen auf Rechtecke abbilden.
 // Ohne DOM und ohne pdf.js-Import. Alle Koordinaten sind PDF-Seitenkoordinaten (Punkt, Ursprung unten links).
 import { leerzeichenZwischen, tabellenMitLage, type Wort } from "./spalten.ts";
+import { mitPaaren, type Paare } from "./unterschneidung.ts";
+import { zellenTrennenZweimal, type Glyphenbreite, type Textelement as Zellstueck } from "./zellen.ts";
+
+export type { Glyphenbreite };
 
 /** Der benutzte Teil eines Textelements aus getTextContent(). */
 export interface Textelement {
@@ -17,8 +21,9 @@ export interface Textelement {
 export interface Schriftstil { ascent: number; descent: number; vertical: boolean }
 /** Achsenparalleles Rechteck in PDF-Seitenkoordinaten, x1 < x2 und y1 < y2. */
 export interface Rechteck { x1: number; y1: number; x2: number; y2: number }
-/** Glyphenbreite in 1/1000 der Schriftgröße; undefined = unbekannt. */
-export type Glyphenbreite = (schrift: string, zeichen: string) => number | undefined;
+
+/** Aus den Zeichenbefehlen der Seite: Breite je Zeichen und verschobene Buchstabenpaare. */
+export interface Glyphen { breite: Glyphenbreite; paare: Paare }
 
 /** Zuordnung Textposition → Textelement. */
 export interface Stueck {
@@ -29,6 +34,8 @@ export interface Stueck {
 export interface Seitentext { text: string; stuecke: Stueck[] }
 
 const LEER = /^\s*$/;
+/** Das Trennen enger Spalten vergleicht jedes Wort mit allen Stücken der Seite. Bei mehr Stücken (sehr dichte Pläne) stünde die Seite zu lange. */
+const HOECHSTENS_TRENNEN = 5000;
 
 interface Lage { x: number; y: number; hoehe: number; weite: number; rx: number; ry: number; ox: number; oy: number }
 /** Ursprung, Schriftgröße senkrecht (hoehe) und waagrecht (weite, anders bei gestauchter Schrift), Schreibrichtung (rx, ry) und Richtung „oben“ (ox, oy) eines Elements. */
@@ -77,31 +84,52 @@ export function trennen(elemente: Textelement[]): Teil[] {
   return teile;
 }
 
-/** Tabellen der Seite: erstes und letztes Teil und die Teile neu geordnet, mit einem Tabulator je Spalte davor. */
-function tabellen(teile: Teil[]): { von: number; bis: number; neu: Teil[] }[] {
+/**
+ * Tabellen der Seite: erstes und letztes Teil und die Teile neu geordnet, mit einem Tabulator je Spalte davor.
+ * Mit Glyphenbreiten werden Textstücke, die pdf.js über mehrere sehr enge Spalten zusammenfasst, vorher geteilt. Das
+ * gilt nur in erkannten Tabellen; ein geteiltes Stück muss ganz darin liegen.
+ */
+function tabellen(teile: Teil[], glyphen?: Glyphen): { von: number; bis: number; neu: Teil[] }[] {
   // Nur Text in der häufigsten Schreibrichtung (auf gedrehten Seiten nicht waagrecht), Lagen entlang dieser Richtung
   const lagen = teile.map((t) => lage(t.element)), zahl = new Map<string, number>();
   const richtung = (l: Lage) => `${l.rx.toFixed(2)}/${l.ry.toFixed(2)}`.replace(/-0\.00/g, "0.00");
   for (const l of lagen) zahl.set(richtung(l), (zahl.get(richtung(l)) ?? 0) + 1);
   const haupt = [...zahl].sort((a, b) => b[1] - a[1])[0]?.[0];
-  const nummer = new Map<Wort, number>(), worte: Wort[] = [];
-  lagen.forEach((l, i) => {
-    if (richtung(l) !== haupt) return;
-    const { str, width } = teile[i].element;
-    const w: Wort = { text: str, x: l.x * l.rx + l.y * l.ry, y: l.x * l.ry - l.y * l.rx, breite: width, hoehe: l.hoehe };
-    // Fettdruck durch doppeltes Schreiben: ausgelassen, die Tabelle gilt dann nicht als zusammenhängend
-    if (worte.slice(-40).some((v) => v.text === w.text && Math.abs(v.x - w.x) < 0.15 * w.hoehe && Math.abs(v.y - w.y) < 0.15 * w.hoehe)) return;
-    nummer.set(w, i);
-    worte.push(w);
+  const waagrecht = lagen.flatMap((l, nr): (Zellstueck & { nr: number })[] => {
+    if (richtung(l) !== haupt) return [];
+    const { str, width, fontName, hasEOL, transform: [a, b, c, d] } = teile[nr].element, { rx, ry, x, y } = l;
+    return [{ nr, str, width, fontName, hasEOL, transform: [a * rx + b * ry, b * rx - a * ry, c * rx + d * ry, d * rx - c * ry, x * rx + y * ry, y * rx - x * ry] }];
   });
+  const anfang = new Map(waagrecht.map((s) => [s.nr, s.transform[4]])), anzahl = new Map<number, number>();
+  const herkunft = new Map<Wort, { nr: number; element: Textelement }>(), worte: Wort[] = [];
+  const p = glyphen && teile.length <= HOECHSTENS_TRENNEN && mitPaaren(glyphen.breite, glyphen.paare);
+  const getrennt = p ? zellenTrennenZweimal(waagrecht.map(p.verschluesseln), p.breite).map((s) => (s.ursprung ? { ...s, str: p.klartext(s.str) } : { ...s, str: teile[s.nr].element.str })) : waagrecht;
+  for (const s of getrennt) {
+    anzahl.set(s.nr, (anzahl.get(s.nr) ?? 0) + 1);
+    const l = lagen[s.nr], ganz = teile[s.nr].element, dx = s.transform[4] - anfang.get(s.nr)!;
+    const w: Wort = { text: s.str, x: s.transform[4], y: -s.transform[5], breite: s.width, hoehe: l.hoehe };
+    // Fettdruck durch doppeltes Schreiben: ausgelassen, die Tabelle gilt dann nicht als zusammenhängend
+    if (worte.slice(-40).some((v) => v.text === w.text && Math.abs(v.x - w.x) < 0.15 * w.hoehe && Math.abs(v.y - w.y) < 0.15 * w.hoehe)) continue;
+    herkunft.set(w, {
+      nr: s.nr,
+      element: !s.ursprung ? ganz : { ...ganz, str: s.str, width: s.width - (s.nachlauf ?? 0), transform: [...ganz.transform.slice(0, 4), l.x + dx * l.rx, l.y + dx * l.ry], hasEOL: s.hasEOL },
+    });
+    worte.push(w);
+  }
   return tabellenMitLage(worte).flatMap((zeilen) => {
-    const nrn = zeilen.flat(2).map((w) => nummer.get(w)!), von = Math.min(...nrn), bis = Math.max(...nrn);
+    const nrn = zeilen.flat(2).map((w) => herkunft.get(w)!.nr), von = Math.min(...nrn), bis = Math.max(...nrn);
     // Die Tabelle muss in der Textebene am Stück stehen und ganze Zeilen umfassen
-    if (nrn.length !== bis - von + 1 || (von && teile[von].trenner !== "\n") || (teile[bis + 1] && teile[bis + 1].trenner !== "\n")) return [];
+    let erwartet = 0;
+    for (let i = von; i <= bis; i++) erwartet += anzahl.get(i) ?? 1;
+    if (nrn.length !== erwartet || (von && teile[von].trenner !== "\n") || (teile[bis + 1] && teile[bis + 1].trenner !== "\n")) return [];
     // Ein bisheriger Tabulator darf nicht in eine Zelle fallen
-    const zelleVon = new Map<number, Wort[]>();
-    for (const c of zeilen.flat()) for (const w of c) zelleVon.set(nummer.get(w)!, c);
-    for (let i = von + 1; i <= bis; i++) if (teile[i].trenner === "\t" && zelleVon.get(i) === zelleVon.get(i - 1)) return [];
+    const erste = new Map<number, Wort[]>(), letzte = new Map<number, Wort[]>(); // Zelle, in der ein Teil beginnt und endet
+    for (const c of zeilen.flat()) for (const w of c) {
+      const { nr } = herkunft.get(w)!;
+      if (!erste.has(nr)) erste.set(nr, c);
+      letzte.set(nr, c);
+    }
+    for (let i = von + 1; i <= bis; i++) if (teile[i].trenner === "\t" && erste.get(i) === letzte.get(i - 1)) return [];
     const neu: Teil[] = [];
     zeilen.forEach((zellen, z) => {
       let offen = z ? "\n" : teile[von].trenner; // Trenner vor dem nächsten Teil
@@ -112,7 +140,7 @@ function tabellen(teile: Teil[]): { von: number; bis: number; neu: Teil[] }[] {
         spalte = ziel;
         zelle.forEach((w, k) => {
           if (k) offen = leerzeichenZwischen(zelle[k - 1], w) ? " " : "";
-          neu.push({ element: teile[nummer.get(w)!].element, trenner: offen });
+          neu.push({ element: herkunft.get(w)!.element, trenner: offen });
           offen = "";
         });
       });
@@ -123,11 +151,12 @@ function tabellen(teile: Teil[]): { von: number; bis: number; neu: Teil[] }[] {
 
 /**
  * Setzt die Textelemente zu einem Text zusammen, Zeilen mit „\n“, Lücken mit Tabulator. In Tabellen mit Kopf und
- * mindestens drei Spalten steht je Spalte ein Tabulator, auch vor leeren Zellen („⇥⇥⇥4711999“).
+ * mindestens drei Spalten steht je Spalte ein Tabulator, auch vor leeren Zellen („⇥⇥⇥4711999“). Sehr enge Spalten
+ * brauchen die Glyphenbreiten der Seite. Prüfung und Vorschau müssen dieselben übergeben, sonst passen die Stellen nicht.
  */
-export function seitentextBauen(elemente: Textelement[]): Seitentext {
+export function seitentextBauen(elemente: Textelement[], glyphen?: Glyphen): Seitentext {
   const teile = trennen(elemente);
-  for (const t of tabellen(teile).sort((a, b) => b.von - a.von)) teile.splice(t.von, t.bis - t.von + 1, ...t.neu);
+  for (const t of tabellen(teile, glyphen).sort((a, b) => b.von - a.von)) teile.splice(t.von, t.bis - t.von + 1, ...t.neu);
   let text = "", zeile = 0;
   const stuecke: Stueck[] = [];
   for (const { element, trenner } of teile) {

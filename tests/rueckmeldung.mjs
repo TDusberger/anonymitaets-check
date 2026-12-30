@@ -1,4 +1,4 @@
-// Fälle aus ERKENNUNG-RUECKMELDUNG.md (Nr. 18 und 19 stehen in kern.test.mjs) und Korrekturen am Paket (Nr. „v1.4.2“), Ergebnis mit personendaten-erkennung ab 1.4.2 (Kontext Medizin). Alle Angaben sind erfunden.
+// Fälle aus ERKENNUNG-RUECKMELDUNG.md (Nr. 18 und 19 stehen in kern.test.mjs) und Korrekturen am Paket (Nr. „v1.4.2“), Ergebnis mit personendaten-erkennung ab 1.5.2 (Kontext Medizin). Alle Angaben sind erfunden.
 // Aufbau: [Nr., Text, erwartete Treffer als „TYP Wert“ in der Reihenfolge des Textes]
 export const FAELLE = [
   [1, "Name\tPersonalnummer\tFallnummer\nKlara Birkenfeld\t77123\t4711882", ["PATIENT Klara Birkenfeld", "PERSONALNUMMER 77123", "FALLNUMMER 4711882"]],
@@ -28,6 +28,26 @@ export const FAELLE = [
   ["v1.4.2", "Name\tAlter\tFallnummer\nHenrike Seefeld\t93\t4711555\nKlara Birkenfeld\t47\t4711556", ["PATIENT Henrike Seefeld", "ALTER 93", "FALLNUMMER 4711555", "PATIENT Klara Birkenfeld", "FALLNUMMER 4711556"]],
   ["v1.4.2", "Name\tHaltbarkeit\tFallnummer\nHenrike Seefeld\tgut\t4711555", ["PATIENT Henrike Seefeld", "FALLNUMMER 4711555"]],
   ["v1.4.2", "Kostenträger:\nName\tIK\tFallnummer\nHenrike Seefeld\t109519005\t4711555", ["PATIENT Henrike Seefeld", "KRANKENKASSE 109519005", "FALLNUMMER 4711555"]],
+  [21, "Einrichtung: neue Möbel für das Büro", []],
+  [21, "Einrichtung: siehe Anleitung", []],
+  [21, "Träger: Stahlträger HEB 200", []],
+  [22, "App. 12 Tabletten täglich", []],
+  [22, "Die Apparat 3000 Serie wird eingestellt.", []],
+  [22, "Probe 12345 Stück entnommen", []],
+  [22, "DVR 123 Kanäle", []],
+  [23, "Der Hotel Preis ist hoch.", []],
+  [23, "Bäckerei Produkte im Angebot", []],
+  [23, "Die Tagespflege Kosten steigen.", []],
+  [23, "Die Bewohner kommen ins Haus Montag früh.", []],
+  [24, "Fahrer bei Glatteis verunglückt", []],
+  [25, "Die Anzeige ist Reiter und Liste zugleich.", []],
+  [25, "Sozialanamnese: Rollator, Treppenlifter", []],
+  [26, "Versichert bei der BKK Talaue.", ["KRANKENKASSE BKK Talaue"]],
+  [27, "Er arbeitet als Schornsteinfeger.", ["BERUF Schornsteinfeger"]],
+  [27, "Er arbeitet als Hufschmied.", ["BERUF Hufschmied"]],
+  [28, "Vielen Dank, Henrike Seefeld", ["PERSON Henrike Seefeld"]],
+  [28, "Danke, Ottokar Wiesengrund, Wohnbereich 2", ["PERSON Ottokar Wiesengrund"]],
+  ["v1.5.2", "Name\tCharge\nKlara Birkenfeld\tX12", ["PATIENT Klara Birkenfeld"]],
 ];
 /** Dieselben Treffer im allgemeinen Kontext: Personen sind keine Patienten. */
 export const allgemein = (soll) => soll.map((x) => x.replace(/^PATIENT /, "PERSON "));

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { arten } from "../src/texte.ts";
 import { browserStarten, FIX, gruppe } from "./hilfen.mjs";
 import { allgemein, FAELLE } from "./rueckmeldung.mjs";
+import { TJ_ZEILEN, tjSpalten } from "./testdateien.mjs";
 import { serverStarten } from "./vercel-server.mjs";
 
 const NICHTS = "Die automatische Prüfung hat nichts gefunden. Sie kann Angaben übersehen – bitte trotzdem selbst durchsehen.";
@@ -135,11 +136,22 @@ export async function ausfuehren() {
     const lage19 = async (wert) => {
       await p.locator(".wert").filter({ has: p.getByText(wert, { exact: true }).and(p.locator(".werttext")) }).locator(".sprung").click();
       await p.waitForSelector(".pdfmarke.aktiv", { timeout: 15_000 });
-      return p.evaluate(() => { const m = document.querySelector(".pdfmarke.aktiv").getBoundingClientRect(), b = document.querySelector(".blatt canvas").getBoundingClientRect(); return [((m.left - b.left) / b.width) * 595, ((b.bottom - m.bottom) / b.height) * 842].map(Math.round); });
+      return p.evaluate(() => { const m = document.querySelector(".pdfmarke.aktiv").getBoundingClientRect(), b = document.querySelector(".blatt canvas").getBoundingClientRect(); return [((m.left - b.left) / b.width) * 595, ((b.bottom - m.bottom) / b.height) * 842, (m.width / b.width) * 595].map(Math.round); });
     };
     // Zellen stehen bei x = 60, 200, 300, 400 und Grundlinie 740 − 20 je Zeile
     const [l1, l2] = [await lage19("4711999"), await lage19("17")];
     g.pruefe("Klick markiert die richtige Zelle", Math.abs(l1[0] - 400) <= 3 && Math.abs(l1[1] - 680) <= 6 && Math.abs(l2[0] - 300) <= 3 && Math.abs(l2[1] - 660) <= 6, `${l1} ${l2}`);
+    // Sehr enge Spalten: pdf.js fasst hier zum Beispiel „17 4711777“ zu einem Textstück zusammen
+    for (const a of [2, 4]) {
+      await laden(`tabellen/tj${a}.pdf`);
+      const xs = tjSpalten(TJ_ZEILEN, a), falsch = [];
+      g.pruefe(`${a} pt Spaltenabstand: Station, Zimmer und Fallnummer in der Liste`, await p.evaluate(() => { const w = (x) => [...document.querySelectorAll(".art")].filter((e) => e.querySelector("h3").firstChild.textContent === x).flatMap((e) => [...e.querySelectorAll(".werttext")].map((y) => y.textContent)).join(); return `${w("Station")}|${w("Zimmer")}|${w("Fallnummer")}`; }) === "3,4C,4|12,17,11|4711882,4711999,4711777,4711555,4711883");
+      for (const [wert, spalte, zeile] of [["17", 2, 4], ["4711777", 3, 4], ["12", 2, 1], ["4711883", 3, 7]]) {
+        const m = await lage19(wert);
+        if (Math.abs(m[0] - xs[spalte]) > 3 || Math.abs(m[1] - (750 - 14 * zeile)) > 6 || Math.abs(m[2] - wert.length * 6.6) > 5) falsch.push(`${wert}: ${m} statt ${Math.round(xs[spalte])}`);
+      }
+      g.pruefe(`${a} pt Spaltenabstand: Klick markiert genau die Zelle`, !falsch.length, falsch.join("; "));
+    }
     await laden("brief.pdf");
     const hinweise = await text("#hinweise");
     g.pruefe("Bildseite gemeldet, nur sie", hinweise.includes("Seite 2 enthält offenbar nur ein Bild – Bildinhalte werden in dieser Version nicht geprüft.") && !/Seite [13] enthält/.test(hinweise), hinweise);

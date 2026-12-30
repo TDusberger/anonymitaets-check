@@ -131,6 +131,30 @@ const winansi = (s) => Buffer.from(s.replace(/–/g, "\x96"), "latin1");
 /** Seiten für die Spaltenerkennung, von Edge als PDF gedruckt: Name → HTML. */
 const KOPF19 = ["Name", "Station", "Zimmer", "Fallnummer", "Telefon"], VOLL19 = [["Klara Birkenfeld", "3", "12", "4711882", "030 23125123"], ["Konrad Ulmenhof", "4", "11", "4711883", "030 23125124"]];
 const LEER19 = [["", "", "", "4711999", ""], ["", "4C", "", "", ""], ["Ottokar Wiesengrund", "", "17", "4711777", ""], ["", "", "", "", "030 23125999"], ["Henrike Seefeld", "", "", "4711555", ""]];
+const ZWEI = [["Name", "Fallnummer"], ["Klara Birkenfeld", "4711882"], ["", "4711999"], ["Konrad Ulmenhof", "4711883"]];
+/** Linker Rand jeder Spalte in tjPdf (Courier 11 pt: jedes Zeichen 6,6 pt breit) */
+export const tjSpalten = (zeilen, abstand) => zeilen[0].map((_, s) => zeilen[0].slice(0, s).reduce((x, _k, i) => x + Math.max(...zeilen.map((z) => z[i].length)) * 6.6 + abstand, 57));
+export const TJ_ZEILEN = [KOPF19, VOLL19[0], ...LEER19, VOLL19[1]];
+/** Jede Tabellenzeile in einem TJ-Befehl, Spaltenlücken als Verschiebung: pdf.js fasst enge Zellen zu einem Textstück zusammen (nach anonymisierer, scripts/teste-enge-spalten.ts). Zeile i hat die Grundlinie 750 − 14 i. */
+function tjPdf(zeilen, abstand) {
+  const xs = tjSpalten(zeilen, abstand), t = (x, y, s) => `BT /F1 11 Tf ${x.toFixed(2)} ${y} Td [${s}] TJ ET\n`;
+  const strom = t(57, 780, "(Stationsliste vom 02.05.2025)") + zeilen.map((z, i) => {
+    let ende = null, s = "", start = 0;
+    z.forEach((c, k) => {
+      if (!c) return;
+      if (ende === null) start = xs[k]; else s += ` ${Math.round((-(xs[k] - ende) / 11) * 1000)} `;
+      s += `(${c})`;
+      ende = xs[k] + c.length * 6.6;
+    });
+    return t(start, 750 - i * 14, s);
+  }).join("") + t(57, 730 - zeilen.length * 14, "(Erstellt von der Stationsleitung.)");
+  const objekte = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Count 1 /Kids [3 0 R] >>", "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
+    `<< /Length ${Buffer.byteLength(strom, "latin1")} >>\nstream\n${strom}endstream`, "<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>"];
+  let pdf = "%PDF-1.4\n";
+  const orte = objekte.map((o, i) => { const ort = pdf.length; pdf += `${i + 1} 0 obj\n${o}\nendobj\n`; return ort; });
+  const xref = pdf.length;
+  return Buffer.from(`${pdf}xref\n0 6\n0000000000 65535 f \n${orte.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`, "latin1");
+}
 export function tabellenseiten() {
   const tab = (zeilen, art = "") => `<table class="${art}">${zeilen.map((z) => `<tr>${z.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table>`;
   const alle = [KOPF19, VOLL19[0], ...LEER19, VOLL19[1]];
@@ -142,11 +166,17 @@ export function tabellenseiten() {
     fliesstext: `<p>${text}</p><p style="text-align:justify">${text}</p>`, zweispaltig: `<div style="columns:2">${text}${text}</div>`,
     brief: '<div style="display:flex;justify-content:space-between"><div>Herrn<br>Ludwig Brandstätter<br>Lindenstraße 7<br>10115 Berlin</div><div>Testklinik Nord<br>Tel. 030 23125100<br>Fax 030 23125101<br>Berlin, 02.05.2025</div></div>',
     formular: tab([["Name:", "Klara Birkenfeld", "geb.:", "14.03.1958"], ["Station:", "3", "Zimmer:", "12"], ["Telefon:", "030 23125123", "Fallnummer:", "4711882"]]),
-    zweiSpalten: tab([["Name", "Fallnummer"], ["Klara Birkenfeld", "4711882"], ["", "4711999"], ["Konrad Ulmenhof", "4711883"]]),
-    ohneKopf: tab([VOLL19[0], LEER19[0], VOLL19[1]]), eineZeile: tab([KOPF19, LEER19[0]]), sehrEng: tab(alle, "sehreng"),
+    zweiSpalten: tab(ZWEI),
+    ohneKopf: tab([VOLL19[0], LEER19[0], VOLL19[1]]), eineZeile: tab([KOPF19, LEER19[0]]), ...Object.fromEntries([2, 4, 6, 12].flatMap((a) => [
+      [`abstand${a}`, tab(alle, `a${a}`)], [`abstand${a}rechts`, tab(alle, `a${a} zahlen`)], [`abstand${a}gedreht`, `<div class="gedreht">${tab(alle, `a${a}`)}</div>`],
+    ])),
+    blocksatz: `<p style="text-align:justify;width:260pt">${text}</p>`, zweispaltigBlocksatz: `<div style="columns:2;column-gap:14pt;text-align:justify">${text}${text}</div>`,
+    zweiSpaltenEng: tab(ZWEI, "a2"), zweiSpaltenRechts: tab(ZWEI, "a2 rechts"),
+    // Grenzen: Lücke so breit wie ein Leerzeichen; rechtsbündige Zahlen, die in jeder vollen Zeile an die nächste Zelle stoßen
+    wieLeerzeichen: tab(alle, "a3"), telefonRechts: tab(alle, "a4 rechts"),
   };
 }
-const SEITENSTIL = "<style>body { font: 11pt Arial } td { padding: 1px 10pt 1px 0 } .eng td { padding-right: 6pt } .sehreng td { padding-right: 4pt } .rechts td:nth-child(n+2) { text-align: right } .gedreht { position: absolute; top: 700px; left: 60px; transform-origin: top left; transform: rotate(-90deg) }</style>";
+const SEITENSTIL = `<style>body { font: 11pt Arial } td { padding: 1px 10pt 1px 0 } .eng td { padding-right: 6pt } table[class^=a] { border-collapse: collapse; font: inherit } ${[2, 3, 4, 6, 12].map((a) => `.a${a} td { padding: 1px ${a}pt 1px 0 }`).join(" ")} .zahlen td:nth-child(n+2):nth-child(-n+3) { text-align: right } .rechts td:nth-child(n+2) { text-align: right } .gedreht { position: absolute; top: 700px; left: 60px; transform-origin: top left; transform: rotate(-90deg) }</style>`;
 
 export function pdfBauen({ seiten, info, xmp, falsch, anhang }) {
   const obj = [];
@@ -297,6 +327,7 @@ export async function testdateienErzeugen() {
       await p.setContent(SEITENSTIL + html);
       schreiben(`tabellen/${name}.pdf`, await p.pdf({ format: "A4" }));
     }
+    for (const a of [2, 4, 6, 12]) schreiben(`tabellen/tj${a}.pdf`, tjPdf(TJ_ZEILEN, a));
     await p.setContent("");
     const url = await p.evaluate(() => { const c = document.createElement("canvas"); c.width = 320; c.height = 200; const x = c.getContext("2d"); x.fillStyle = "#9ab"; x.fillRect(0, 0, 320, 200); return c.toDataURL("image/jpeg"); });
     const jpg = Buffer.from(url.split(",")[1], "base64");

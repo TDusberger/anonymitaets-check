@@ -1,62 +1,66 @@
-# Bericht: Anonymitäts-Check, Auftrag 07 (30.12.2026)
+# Bericht: Anonymitäts-Check, Auftrag 09 (30.12.2026)
 
-Das Werkzeug läuft mit personendaten-erkennung v1.5.0, 383 von 383 Prüfungen bestanden (15 neue). Auf den vorhandenen Testdateien ändert sich kein einziger Fund. Auf zusätzlichen Texten findet v1.5.0 deutlich mehr, meldet aber auch Neues falsch, zum Teil mit der Stufe „sicher“. Diese Fälle stehen als Nr. 21 bis 28 in der Rückmeldung. Nichts ist committet, am Paket wurde nichts geändert.
+PDF-Tabellen mit sehr engen Spalten werden jetzt gelesen. Mit 2, 4 und 6 pt Spaltenabstand entstehen derselbe Text und dieselben Funde wie mit 12 pt. Ausnahmen gibt es bei rechtsbündigen Spalten und bei etwa 3 pt Abstand, siehe „Grenzen“. Alle 463 Prüfungen bestehen. Nichts ist committet, auch Auftrag 08 (Paket v1.5.2) noch nicht. Am Anonymisierer wurde nichts geändert.
 
 ## Umgesetzt
 
-**1. Version.** v1.5.0 ist ausdrücklich installiert. `package.json`, `package-lock.json` und die installierte Fassung stimmen überein, der Versionstest ist angepasst.
+- **Schmale Lücke im Tabellenkopf:** `spaltenanfang` und `ENG` aus `zeilen.ts` stehen wortgleich in `src/format/spalten.ts`.
+- **Zusammengefasste Zellen trennen:** `zellen.ts` ist vollständig und unverändert nach `src/format/zellen.ts` kopiert. Herkunft und Commit f880b30 stehen in den Kopfkommentaren.
+- **Vergleich mit dem Anonymisierer:** Der Test vergleicht beide Dateien, derzeit sind sie gleich. Eine Abweichung meldet er als Hinweis, er schlägt deshalb nicht fehl.
+- **Trennen nur in erkannten Tabellen:** Anders als im Anonymisierer bleibt außerhalb von Tabellen jedes Textstück, wie pdf.js es liefert.
+- **Vorschau:** Jede getrennte Zelle hat ihre eigene Lage. Ein Klick markiert nur sie, nicht die Nachbarzellen.
 
-**2. Typen.** v1.5.0 bringt keine neuen Typen. Einrichtung, Arbeitgeber und Beruf gab es schon, mit Bezeichnung, Gruppe, Filter und Export. Neu sind nur Regeln, die mehr davon finden. Neue Tests prüfen die drei Arten in Liste, Filter und Export. Der Test „jeder Typ hat eine Bezeichnung“ besteht.
+### Eigener Zusatz: zusammengerückte Buchstaben
 
-**3. Berufeliste** (Wikidata, CC0, 7.086 Wörter).
-- **Größe:** eigene Datei mit 65,7 KB, gepackt rund 25 KB (gzip) oder 23 KB (Brotli).
-- **Auslieferung:** vom eigenen Server, geladen beim Start wie die anderen Listen. Die CSP ist unverändert, nach dem Laden gibt es keinen Netzzugriff.
-- **Lizenzbereich:** Quelle, Stand und Lizenz erscheinen dort, der Eintrag kommt automatisch aus dem Paket. Ein Test prüft ihn.
-- **Fehlt die Liste,** zeigt die Seite eine Fehlermeldung statt eines unvollständigen Ergebnisses.
-- **Build-Prüfung:** Sie vergleicht jetzt die ausgelieferten Wortlisten mit denen, die das Paket nachlädt. Eine künftige neue Liste fällt damit sofort auf.
+Die beiden übernommenen Teile reichten für die gedruckten Testtabellen mit 2 und 4 pt nicht. Edge rückt manche Buchstabenpaare zusammen, etwa „Te“ in „Telefon“ um gut 1 pt. Das Trennen hält das Textstück dann für zu schmal und lässt es ganz. `src/format/unterschneidung.ts` liest diese Verschiebungen aus der PDF und rechnet sie ein. Die Kopie bleibt dabei unverändert.
 
-## Vergleich mit v1.4.2
+**Der Anonymisierer hat dieselbe Lücke:** Sein Code erkennt die Tabellen mit 2 und 4 pt und der Spalte „Telefon“ nicht.
 
-Beide Fassungen liefen über dieselben Texte, jeweils in beiden Kontexten. Die Ergebnisse beider Kontexte unterscheiden sich nur in Patient und Person. Gezählt sind neue oder geänderte Funde je Kontext.
+## Ergebnis
 
-| Texte | Neu oder geändert | sicher | wahrscheinlich | unsicher |
+Tabelle mit Name, Station, Zimmer, Fallnummer und Telefon, halbleere Zeilen, Schriftgröße 11:
+
+| Spaltenabstand | linksbündig | um 90° gedreht | Station und Zimmer rechtsbündig | mit Skript erzeugt |
 |---|---|---|---|---|
-| Alle Testdateien (auch 5 MB; bei PDFs die ersten 20 Seiten) | 0 | – | – | – |
-| 25 Sätze zu den neuen Regeln | 18 | 7 | 10 | 1 |
-| 86 Sätze, die zu falschen Treffern verleiten sollen | 21 | 10 | 11 | 0 |
-| 33 Projektdokumente (Markdown, 439 KB, nur gelesen) | 20 | 6 | 14 | 0 |
+| 2 pt | richtig | richtig | **nicht erkannt** | richtig |
+| 4 pt | richtig | richtig | richtig | richtig |
+| 6 pt | richtig | richtig | richtig | richtig |
+| 12 pt | richtig | richtig | richtig | richtig |
 
-- **Gut:** Einrichtungen, Vereine, Initialen („Patientin G.H.“), Durchwahlen und Stationen wie „G 3 B“ werden jetzt gefunden. Namen und Nummern sind öfter vollständig, zum Beispiel „LB 2207-118“ statt „2207-118“.
-- **Falsche Treffer:** Von den 21 Funden in den 86 Sätzen sind 18 falsch. Die Sätze sind dafür gebaut, das ist also keine Fehlerquote für echte Dokumente. In den Projektdokumenten waren 3 von 20 falsch: zweimal „Reiter“ als Beruf, einmal „Meldungen im Schutzbereich“ als Ort.
-- **Problem Sicherheitsstufe:** Die Hälfte der falschen Treffer trägt „sicher“, etwa „Einrichtung: neue Möbel für das Büro“. Wer nur unsichere Funde nachprüft, übersieht das.
-- **Nicht angekommen:** „BKK Talaue.“ am Satzende bleibt abgeschnitten, „arbeitet als Schornsteinfeger“ und „arbeitet als Hufschmied“ fehlen, Namen nach „Vielen Dank,“ werden zum Teil nicht oder nur halb erkannt.
+„Richtig“ heißt: gleicher Text wie bei 12 pt, Station, Zimmer und Fallnummer vorhanden, mit richtiger Art und „sicher“.
 
-## Laufzeit
+**Gegenprobe:** Verglichen wurden 132 Seiten aus allen lesbaren Test-PDFs vor und nach der Änderung. Geändert haben sich nur die elf engen Tabellen. Blocksatz, zweispaltiger Text, Briefkopf, Formular und Tabellen mit zwei Spalten sind zeichengleich.
 
-Mittlerer Wert, bei 400 KB aus zwei und bei 2 MB aus vier Läufen, gemessen in Node. Die Zahl der Treffer ist in beiden Fassungen gleich.
+**Klick in der Oberfläche:** Geprüft an den mit Skript erzeugten Tabellen mit 2 und 4 pt, weil dort die Lage jeder Zelle genau bekannt ist. An den mit Edge gedruckten engen Tabellen ist der Klick nicht eigens geprüft.
 
-| Text | 400 KB: v1.4.2 | v1.5.0 | 2 MB: v1.4.2 | v1.5.0 |
-|---|---|---|---|---|
-| Fließtext | 0,6 s | 0,7 s | 5,6 s | 6,1 s |
-| dicht gefüllte Briefe | 0,5 s | 0,6 s | 6,6 s | 6,9 s |
-| CSV-Tabelle | 0,9 s | 1,0 s | 4,9 s | 5,7 s |
+## Grenzen
 
-- v1.5.0 ist höchstens wenig langsamer. Der Unterschied ist kleiner als die Schwankung zwischen den Läufen (bei der Tabelle 4,5 bis 10,5 s).
-- Die 2-MB-Werte sind höher als in Auftrag 05 (1,8 bis 4,5 s). Das liegt nicht am Paket: v1.4.0 brauchte heute ebenso lange (5,0 bis 7,9 s). Der Rechner war nebenher beschäftigt.
+1. **Sehr enge Spalten, Sonderfälle:** In diesen Fällen fehlen Stationen, Zimmer und Fallnummern weiterhin, auch aus vollen Zeilen, und das Werkzeug weist nicht darauf hin:
+   - Der Abstand ist genau so breit wie ein Leerzeichen (etwa 3 pt bei Schriftgröße 11). Er lässt sich dann nicht von einem Wortabstand unterscheiden.
+   - Spalten sind rechtsbündig und haben nur 2 pt Abstand. Abhilfe hieße, die Kopie zu ändern, am besten zuerst im Anonymisierer.
+   - Rechtsbündige Nummern hängen in jeder vollen Zeile an der Nachbarzelle.
+2. **Zwei Spalten:** Tabellen mit nur zwei Spalten werden nicht erkannt. Volle Zeilen stimmen trotzdem, einzelne Werte bleiben unsicher.
+3. **Tabelle über mehrere Seiten:** Ohne wiederholten Kopf wird der Teil auf der nächsten Seite nicht erkannt.
+4. **Sehr dichte Seiten:** Das Trennen dauert bei 600 Textstücken rund 0,15 s, bei 5.000 rund 4 bis 5 s. Darüber entfällt es, damit die Seite nicht noch länger steht.
+
+Die drei Sonderfälle aus Punkt 1 sind feste Tests: Der Text bleibt dort zeichengleich.
 
 ## Prüfung
 
 | Gruppe | Ergebnis |
 |---|---|
-| Kern | 200 von 200 |
+| Kern | 276 von 276 |
 | Build, CSP, Kopf-Modul | 10 von 10 |
-| Seite in Edge | 74 von 74 |
+| Seite in Edge | 78 von 78 |
 | Schneller Wechsel zwischen PDFs | 8 von 8 |
 | Ansicht bei 375, 768 und 1280 px | 91 von 91 |
 
+Die alte Testdatei `sehrEng` ist durch die neuen Tabellen ersetzt.
+
 ## Offene Punkte
 
-1. Nr. 21 bis 28 an das Paket-Projekt geben. Am wichtigsten sind Nr. 21 und 22, weil dort falsche Treffer als „sicher“ gelten.
-2. PDF-Tabellen mit sehr engen Spalten (unter etwa 6 pt Abstand): Stationen, Zimmer und Fallnummern fehlen weiterhin ganz. Offen ist, ob `zellenTrennen` aus pdf-zu-bild übernommen wird.
-3. `npm audit` zeigt zwei Einträge („high“) im Testwerkzeug, das nicht ausgeliefert wird.
-4. Weiterhin nicht getestet: PDFs aus Word oder Excel, Firefox, Safari, Screenreader.
+1. Dem Anonymisierer-Projekt die Lücke bei zusammengerückten Buchstaben melden. `unterschneidung.ts` ließe sich dort übernehmen.
+2. Aus Auftrag 08: Nr. 29 bis 32 an das Paket-Projekt geben, zuerst Nr. 29 („Einrichtung: Sonnenhang“ wird nicht mehr gemeldet) und Nr. 30 (falsche „sichere“ Passwörter). Einzelheiten stehen in ERKENNUNG-RUECKMELDUNG.md.
+3. Aus Auftrag 08, Vorschlag: bei drei Sicherheitsstufen bleiben und Unterstufen im Begründungstext des Pakets nennen.
+4. `npm audit` zeigte zuletzt zwei Einträge („high“) im Testwerkzeug, das nicht ausgeliefert wird.
+5. Weiterhin nicht getestet: PDFs aus Word oder Excel, Firefox, Safari, Screenreader.

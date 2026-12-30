@@ -7,7 +7,9 @@ import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { pdfAngaben } from "../metadaten/pdf.ts";
 import { Lesefehler, type Block, type Inhalt, type Luecke, type Spanne } from "../modell.ts";
 import { bilderFinden } from "./pdfbilder.ts";
-import { seitentextBauen, stelleZuRechtecken, type Rechteck, type Schriftstil, type Textelement } from "./pdftext.ts";
+import { seitentextBauen, stelleZuRechtecken, type Rechteck, type Glyphen, type Schriftstil, type Textelement } from "./pdftext.ts";
+import { paareLesen } from "./unterschneidung.ts";
+import { breitenMesser, glyphenbreiten } from "./zellen.ts";
 
 export type { PDFDocumentProxy };
 
@@ -91,6 +93,16 @@ async function textelemente(seite: PDFPageProxy) {
   return { elemente: (t.items.filter((i) => "str" in i) as Textelement[]).map((i) => ({ ...i, str: i.str.normalize("NFC") })), stile: t.styles as Record<string, Schriftstil> };
 }
 
+/** Zeichenbreite in einer Ersatzschrift, falls die Seite eine Glyphe nicht zeichnet (1/1000 der Schriftgröße). */
+let messen: CanvasRenderingContext2D | null = null;
+function messe(z: string): number | undefined {
+  messen ??= document.createElement("canvas").getContext("2d");
+  if (!messen) return undefined;
+  messen.font = "1000px Arial, sans-serif";
+  return messen.measureText(z).width;
+}
+const glyphenVon = (befehle: { fnArray: number[]; argsArray: unknown[] }): Glyphen => ({ breite: breitenMesser(glyphenbreiten(pdfjs.OPS, befehle), messe), paare: paareLesen(pdfjs.OPS, befehle) });
+
 export async function pdfLesen(doc: PDFDocumentProxy, melden: (nr: number, von: number) => void, gilt: () => boolean): Promise<Inhalt | null> {
   const bloecke: Block[] = [];
   const hinweise: string[] = [];
@@ -100,10 +112,11 @@ export async function pdfLesen(doc: PDFDocumentProxy, melden: (nr: number, von: 
     if (!gilt()) return null;
     melden(nr, doc.numPages);
     const seite = await doc.getPage(nr);
-    const { text } = seitentextBauen((await textelemente(seite)).elemente);
+    const { elemente } = await textelemente(seite), befehle = await seite.getOperatorList();
+    const { text } = seitentextBauen(elemente, glyphenVon(befehle));
     if (text.trim()) bloecke.push({ bereich: "text", ort: `Seite ${nr}`, gruppe: `seite${nr}`, text, seite: nr, zeilenZaehlen: true });
     if (KAPUTT.test(text)) hinweise.push(unlesbar(nr));
-    const befehle = await seite.getOperatorList(), bilder = bilderFinden(befehle, pdfjs.OPS);
+    const bilder = bilderFinden(befehle, pdfjs.OPS);
     if (bilder.length) ungeprueft.push({ ort: `Seite ${nr}`, anzahl: { bild: bilder.length }, seite: nr, rechtecke: bilder.map((r) => [r.x1, r.y1, r.x2, r.y2]) });
     if (text.replace(/\s/g, "").length < WENIG_TEXT) {
       if (bilder.length) hinweise.push(bildseite(nr));
@@ -138,27 +151,6 @@ export async function pdfLesen(doc: PDFDocumentProxy, melden: (nr: number, von: 
 
 // ---------- Vorschau ----------
 
-/** Breite je Zeichen aus den Glyphen der Seite (wie pdf-zu-bild, src/schwaerzen/vorschlaege.ts). */
-async function glyphenbreiten(seite: PDFPageProxy): Promise<Map<string, number>> {
-  const { fnArray, argsArray } = await seite.getOperatorList();
-  const breiten = new Map<string, number>(), stapel: string[] = [], { OPS } = pdfjs;
-  let schrift = "";
-  fnArray.forEach((fn, i) => {
-    const args = argsArray[i];
-    if (fn === OPS.save) stapel.push(schrift);
-    else if (fn === OPS.restore) schrift = stapel.pop() ?? schrift;
-    else if (fn === OPS.setFont) schrift = args[0];
-    else if (fn === OPS.setGState) {
-      for (const [k, v] of args[0] as [string, unknown][]) if (k === "Font") schrift = (v as string[])[0];
-    } else if (fn === OPS.showText) {
-      for (const g of args[0] as ({ unicode?: string; width?: number } | number)[]) {
-        if (typeof g === "object" && g?.unicode && typeof g.width === "number") breiten.set(`${schrift}\n${g.unicode}`, g.width);
-      }
-    }
-  });
-  return breiten;
-}
-
 export interface Marke { links: number; oben: number; breite: number; hoehe: number }
 
 /** Zeichnet eine Seite und liefert eine Funktion, die Textstellen auf Marken (Anteile von Breite und Höhe) abbildet. */
@@ -173,7 +165,7 @@ export async function seiteZeichnen(doc: PDFDocumentProxy, nr: number, breite: n
   canvas.height = Math.ceil(ansicht.height);
   await seite.render({ canvas, viewport: ansicht, background: "#ffffff" }).promise;
   const { elemente, stile } = await textelemente(seite);
-  const seitentext = seitentextBauen(elemente), breiten = await glyphenbreiten(seite);
+  const glyphen = glyphenVon(await seite.getOperatorList()), seitentext = seitentextBauen(elemente, glyphen);
   const zuMarke = (r: Rechteck): Marke => {
     const [a, b] = eins.convertToViewportPoint(r.x1, r.y1), [c, d] = eins.convertToViewportPoint(r.x2, r.y2);
     return { links: Math.min(a, c) / eins.width, oben: Math.min(b, d) / eins.height, breite: Math.abs(a - c) / eins.width, hoehe: Math.abs(b - d) / eins.height };
@@ -182,7 +174,7 @@ export async function seiteZeichnen(doc: PDFDocumentProxy, nr: number, breite: n
     canvas,
     marken: (b, [von, bis]) => {
       if (b.rechteck) { const [x1, y1, x2, y2] = b.rechteck; return [zuMarke({ x1, y1, x2, y2 })]; }
-      return stelleZuRechtecken(seitentext, von, bis, stile, (s, z) => breiten.get(`${s}\n${z}`)).map(zuMarke);
+      return stelleZuRechtecken(seitentext, von, bis, stile, glyphen.breite).map(zuMarke);
     },
   };
 }

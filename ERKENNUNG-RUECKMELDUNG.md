@@ -2,36 +2,44 @@
 
 Aufgefallen im Anonymitäts-Check. Alle Beispiele sind erfunden. `⇥` steht für einen Tabulator, `⏎` für einen Zeilenumbruch.
 
-**Stand v1.5.0 (30.12.2026):** Nr. 1 bis 20 sind bis auf Nr. 16 erledigt und mit v1.5.0 unverändert. Neu sind Nr. 21 bis 28. Am wichtigsten sind Nr. 21 und 22: falsche Treffer mit der Stufe sicher.
+**Stand v1.5.2 (30.12.2026):** Nr. 1 bis 28 sind bis auf Nr. 16 erledigt. Neu sind Nr. 29 bis 32. Am wichtigsten sind Nr. 29 (ein Fund geht seit v1.5.2 verloren) und Nr. 30 (falsche Passwörter mit der Stufe sicher).
 
 ## Offen
 
 Alle Beispiele liefen durch das Werkzeug, als .txt und .docx, in beiden Kontexten. Das Ergebnis war jeweils gleich, abgesehen von PATIENT und PERSON.
 
-**Falsche Treffer, neu mit v1.5.0** (v1.4.2 meldete diese Stellen nicht)
-
-| Nr. | Text | Erwartet | Tatsächlich mit v1.5.0 |
+| Nr. | Text | Erwartet | Tatsächlich mit v1.5.2 |
 |---|---|---|---|
-| 21 | `Einrichtung: neue Möbel für das Büro`, `Einrichtung: siehe Anleitung`, `Träger: Stahlträger HEB 200` | nichts, zumindest nicht sicher | EINRICHTUNG mit dem ganzen Wert, **sicher** |
-| 22 | `App. 12 Tabletten täglich`, `Die Apparat 3000 Serie wird eingestellt.`, `Probe 12345 Stück entnommen`, `DVR 123 Kanäle` | nichts | TELEFON „12“ und „3000“, AUFTRAGSNUMMER „12345“, VORGANGSNUMMER „123“, alle **sicher** |
-| 23 | `Der Hotel Preis ist hoch.`, `Bäckerei Produkte im Angebot`, `Die Tagespflege Kosten steigen.`, `Die Bewohner kommen ins Haus Montag früh.` | nichts | EINRICHTUNG „Hotel Preis“, „Bäckerei Produkte“, „Die Tagespflege Kosten“, „Haus Montag“, wahrscheinlich |
-| 24 | `Fahrer bei Glatteis verunglückt` | nichts | ARBEITGEBER „Glatteis“, wahrscheinlich |
-| 25 | `Die Anzeige ist Reiter und Liste zugleich.`, `Sozialanamnese: Rollator, Treppenlifter` | nichts | BERUF „Reiter“ und „Treppenlifter“, wahrscheinlich. „Reiter“ (Register) fiel in echten Sachtexten auf. |
+| 29 | `Einrichtung: Sonnenhang`, ebenso Morgenrot, Abendsonne, Regenbogen, Wiesengrund; `Träger: Sonnenhang`; `Name⇥Einrichtung⏎Klara Birkenfeld⇥Sonnenhang` | EINRICHTUNG, wenigstens unsicher | **nichts**. Mit v1.5.0 noch gefunden (sicher). „Lindental“ und „St. Agnes“ werden weiter gefunden, wahrscheinlich. |
+| 30 | `Bitte Passwörter regelmäßig ändern.`, `Bitte das Passwort ändern. Wir ändern auch den Plan.`, `Das Passwort lässt sich zurücksetzen. Die Tür lässt sich öffnen.`, `Die Datei passwort.md öffnen`, `Passwort: mindestens acht Zeichen` | nichts | PASSWORT „wörter“, „ändern“ (zweimal), „lässt“ (zweimal), „wort.md“, „mindestens“, alle **sicher**. Der falsche Wert wird danach im ganzen Dokument verfolgt. |
+| 31 | `Arbeitgeber: unbekannt`, `Arbeitgeber: siehe Vertrag`, `Name: Pflichtfeld`, `Telefon: 8 bis 12 Uhr`, `Fax: 3 Seiten`, `Kasse: 20 Euro`, `Beruf: Schichtarbeit`, `Name⇥Größe⇥Farbe⏎Tisch⇥80⇥rot` | nichts, zumindest nicht sicher | ARBEITGEBER, PATIENT/PERSON, TELEFON, KRANKENKASSE und BERUF mit diesem Wert, alle **sicher** |
+| 32 | `Zimmer 20 Quadratmeter`, `Zimmer 3 Tage gebucht`, `Station 5 Minuten entfernt`, `Konto 12000 Euro überzogen`, `Probe 20250 Gramm`, `Einsendung 20251231 bis Jahresende` | nichts | ZIMMER, STATION, KONTONUMMER und AUFTRAGSNUMMER mit der Zahl, alle **sicher**; bei „Gramm“ zusätzlich ORT |
+| 16 | `Frau Holle ist ein Märchen.` | kaum vermeidbar, nur zur Kenntnis | PATIENT „Holle“, im allgemeinen Kontext PERSON, wahrscheinlich |
 
-Vorschläge: Nr. 21 nur bei Eigenname oder Einrichtungswort sicher, sonst unsicher. Nr. 22 nicht, wenn ein Wort wie „Tabletten“ oder „Stück“ direkt auf die Zahl folgt. Nr. 23 nicht bei gewöhnlichen Wörtern und Wochentagen.
+Nr. 30 bis 32 sind älter als v1.5.2. Zur Kenntnis aus technischen Texten: `Der Hash sr:users enthält die Namen.` ergibt PFLEGE „users“ (allgemein PERSON), sicher, weil „sr“ als „Schwester“ gilt.
 
-**Übersehen oder unvollständig** (mit v1.4.2 ebenso)
+**Vorschläge:**
+- **Nr. 29:** ein einzelnes großgeschriebenes Wort nach „Einrichtung:“ als unsicher melden statt gar nicht, außer es ist ein Sachwort.
+- **Nr. 30:** „Pass“ nur als ganzes Wort (auch vor Umlauten) und ohne Doppelpunkt oder Gleichheitszeichen kein gewöhnliches Wort als Wert. Ein gewöhnliches Wort nie im Dokument weiterverfolgen.
+- **Nr. 31 und 32:** Der Grundsatz aus v1.5.2 („sicher nur mit passendem Wert“, keine Zahl mit Einheit danach) auch für diese Etiketten.
+- **Begründung:** Bei `einrichtung-etikett:teilweise` lautet sie genauso wie bei sicher. Ein Zusatz wie „Name nicht bestätigt“ würde in der Kurzinfo des Werkzeugs sofort erscheinen.
 
-| Nr. | Text | Erwartet | Tatsächlich mit v1.5.0 |
+## Erledigt mit v1.5.1 und v1.5.2
+
+Im Werkzeug geprüft und feste Tests (`tests/rueckmeldung.mjs`).
+
+| Nr. | Text | Fehler mit v1.5.0 | Ergebnis mit v1.5.2 |
 |---|---|---|---|
-| 26 | `Versichert bei der BKK Talaue.` | KRANKENKASSE „BKK Talaue“ | KRANKENKASSE „BKK“. Mit Komma oder ohne Satzzeichen dahinter stimmt es, vermutlich stört der Punkt in der Vorausschau `(?![\p{L}\p{N}.])`. |
-| 27 | `Er arbeitet als Schornsteinfeger.`, `Er arbeitet als Hufschmied.` | BERUF | nichts. Beide Wörter fehlen in der neuen Liste. Nach „Beruf:“ werden sie gefunden. |
-| 28 | `Vielen Dank, Henrike Seefeld`, `Danke, Ottokar Wiesengrund, Wohnbereich 2` | PERSON mit ganzem Namen | PERSON „Henrike“ (unsicher) und ORT „Seefeld“; beim zweiten nichts, obwohl eine Rolle folgt |
+| 21 | `Einrichtung: neue Möbel für das Büro`, `Einrichtung: siehe Anleitung`, `Träger: Stahlträger HEB 200` | EINRICHTUNG, sicher | nichts |
+| 22 | `App. 12 Tabletten täglich`, `Die Apparat 3000 Serie wird eingestellt.`, `Probe 12345 Stück entnommen`, `DVR 123 Kanäle` | Nummern, sicher | nichts |
+| 23 | `Der Hotel Preis ist hoch.`, `Bäckerei Produkte im Angebot`, `Die Tagespflege Kosten steigen.`, `Die Bewohner kommen ins Haus Montag früh.` | EINRICHTUNG, wahrscheinlich | nichts |
+| 24 | `Fahrer bei Glatteis verunglückt` | ARBEITGEBER „Glatteis“ | nichts |
+| 25 | `Die Anzeige ist Reiter und Liste zugleich.`, `Sozialanamnese: Rollator, Treppenlifter` | BERUF | nichts |
+| 26 | `Versichert bei der BKK Talaue.` | KRANKENKASSE „BKK“ | KRANKENKASSE „BKK Talaue“, sicher |
+| 27 | `Er arbeitet als Schornsteinfeger.`, `Er arbeitet als Hufschmied.` | nichts | BERUF, wahrscheinlich |
+| 28 | `Vielen Dank, Henrike Seefeld`, `Danke, Ottokar Wiesengrund, Wohnbereich 2` | Name geteilt oder übersehen | PERSON „Henrike Seefeld“, wahrscheinlich; PERSON „Ottokar Wiesengrund“, unsicher |
 
-**Zur Kenntnis, älter als v1.5.0:**
-- Die Überschrift „Charge“ in `Name⇥Charge⏎Klara Birkenfeld⇥X12` gilt weiter als Person, sicher.
-- `Techniker bei Siemens …` ergibt KRANKENKASSE „Techniker“, sicher.
-- Nr. 16, `Frau Holle ist ein Märchen.`: PATIENT „Holle“, im allgemeinen Kontext PERSON, wahrscheinlich. Kaum vermeidbar.
+Ebenfalls behoben: Die Überschrift „Charge“ neben „Name“ ist keine Person mehr, „Techniker“ allein keine Krankenkasse.
 
 ## Nr. 19 an der Ursache behoben
 
@@ -45,7 +53,7 @@ Der Text aus einer PDF enthielt keine leeren Zellen, deshalb verrutschten die Sp
 
 **Offene Grenzen, sie liegen nicht am Paket:**
 - **Zwei Spalten:** Tabellen mit nur zwei Spalten werden nicht erkannt. Volle Zeilen stimmen mit v1.4.2 trotzdem. Bei halbleeren Zeilen gilt weiter das Ergebnis von v1.4.0: Ein einzelner Wert wird gemeldet, aber als unsicher.
-- **Sehr enge Spalten** (Abstand unter etwa 6 pt bei Schriftgröße 11): pdf.js fasst die Spaltenköpfe zu einem Textstück zusammen. Stationen, Zimmer und Fallnummern **fehlen dann ganz**, auch in voll gefüllten Zeilen.
+- **Sehr enge Spalten** sind seit Auftrag 09 gelöst: Tabellen mit 2, 4 und 6 pt Spaltenabstand (Schriftgröße 11) ergeben denselben Text und dieselben Funde wie mit 12 pt. Es bleiben Sonderfälle, in denen Stationen, Zimmer und Fallnummern weiterhin fehlen: ein Abstand genau so breit wie ein Leerzeichen (etwa 3 pt), rechtsbündige Spalten bei 2 pt und rechtsbündige Nummern, die in jeder vollen Zeile an der Nachbarzelle hängen. Am Paket ist dafür nichts zu tun.
 
 ## Erledigt mit v1.4.1 und v1.4.2
 
