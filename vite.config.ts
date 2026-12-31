@@ -35,8 +35,10 @@ function texteEinsetzen(): Plugin {
     listeVertraulich: LISTE_VERTRAULICH,
     pdfjsVersion: version("pdfjs-dist"),
     fflateVersion: version("fflate"),
+    textaufbereitungVersion: version("pdf-textaufbereitung"),
     lizenzPdfjs: maskieren(lies("node_modules/pdfjs-dist/LICENSE")),
     lizenzFflate: maskieren(lies("node_modules/fflate/LICENSE")),
+    lizenzTextaufbereitung: maskieren(lies("node_modules/pdf-textaufbereitung/LICENSE")),
     lizenzInter: maskieren(lies("src/fonts/OFL-Inter.txt")),
     lizenzOutfit: maskieren(lies("src/fonts/OFL-Outfit.txt")),
   };

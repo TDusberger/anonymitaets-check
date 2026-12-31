@@ -1,5 +1,5 @@
-// Fälle aus ERKENNUNG-RUECKMELDUNG.md (Nr. 18 und 19 stehen in kern.test.mjs) und Korrekturen am Paket (Nr. „v1.4.2“), Ergebnis mit personendaten-erkennung ab 1.5.2 (Kontext Medizin). Alle Angaben sind erfunden.
-// Aufbau: [Nr., Text, erwartete Treffer als „TYP Wert“ in der Reihenfolge des Textes]
+// Fälle aus ERKENNUNG-RUECKMELDUNG.md (Nr. 18 und 19 stehen in kern.test.mjs) und Korrekturen am Paket (Nr. „v1.4.2“), Ergebnis mit personendaten-erkennung ab 1.5.4 (Kontext Medizin). Alle Angaben sind erfunden.
+// Aufbau: [Nr., Text, erwartete Treffer als „TYP Wert“ oder „TYP Wert Sicherheit“ in der Reihenfolge des Textes]
 export const FAELLE = [
   [1, "Name\tPersonalnummer\tFallnummer\nKlara Birkenfeld\t77123\t4711882", ["PATIENT Klara Birkenfeld", "PERSONALNUMMER 77123", "FALLNUMMER 4711882"]],
   [2, "Unser Mieter Ottokar Wiesengrund zahlt nicht.", ["PERSON Ottokar Wiesengrund"]],
@@ -48,7 +48,38 @@ export const FAELLE = [
   [28, "Vielen Dank, Henrike Seefeld", ["PERSON Henrike Seefeld"]],
   [28, "Danke, Ottokar Wiesengrund, Wohnbereich 2", ["PERSON Ottokar Wiesengrund"]],
   ["v1.5.2", "Name\tCharge\nKlara Birkenfeld\tX12", ["PATIENT Klara Birkenfeld"]],
+  [29, "Einrichtung: Sonnenhang", ["EINRICHTUNG Sonnenhang unsicher"]],
+  [29, "Einrichtung: Morgenrot", ["EINRICHTUNG Morgenrot unsicher"]],
+  [29, "Träger: Sonnenhang", ["EINRICHTUNG Sonnenhang unsicher"]],
+  [29, "Name\tEinrichtung\nKlara Birkenfeld\tSonnenhang", ["PATIENT Klara Birkenfeld sicher", "EINRICHTUNG Sonnenhang unsicher"]],
+  [30, "Bitte Passwörter regelmäßig ändern.", []],
+  [30, "Bitte das Passwort ändern. Wir ändern auch den Plan.", []],
+  [30, "Das Passwort lässt sich zurücksetzen. Die Tür lässt sich öffnen.", []],
+  [30, "Die Datei passwort.md öffnen", []],
+  [30, "Passwort: mindestens acht Zeichen", []],
+  [30, "Passwort: Tr4um!haus", ["PASSWORT Tr4um!haus sicher"]],
+  [31, "Arbeitgeber: unbekannt", []],
+  [31, "Arbeitgeber: siehe Vertrag", []],
+  [31, "Name: Pflichtfeld", []],
+  [31, "Telefon: 8 bis 12 Uhr", []],
+  [31, "Fax: 3 Seiten", []],
+  [31, "Kasse: 20 Euro", []],
+  [31, "Beruf: Schichtarbeit", []],
+  [31, "Name\tGröße\tFarbe\nTisch\t80\trot", ["PATIENT Tisch unsicher"]], // gewollt: könnte ein Nachname sein
+  [32, "Zimmer 20 Quadratmeter", []],
+  [32, "Zimmer 3 Tage gebucht", []],
+  [32, "Station 5 Minuten entfernt", []],
+  [32, "Konto 12000 Euro überzogen", []],
+  [32, "Probe 20250 Gramm", []],
+  [32, "Einsendung 20251231 bis Jahresende", []],
+  ["v1.5.4", "Name: Brecht", ["PATIENT Brecht unsicher"]],
+  ["v1.5.4", "Nachname\tVorname\nBrecht\tAnna", ["PATIENT Brecht unsicher", "PATIENT Anna sicher"]],
 ];
 /** Dieselben Treffer im allgemeinen Kontext: Personen sind keine Patienten. */
 export const allgemein = (soll) => soll.map((x) => x.replace(/^PATIENT /, "PERSON "));
+const STUFE = / (sicher|wahrscheinlich|unsicher)$/;
+/** Erwartung ohne die Sicherheit */
+export const ohneStufe = (x) => x.replace(STUFE, "");
+/** Die Sicherheit zählt nur, wo sie angegeben ist. */
+export const wieErwartet = (ist, soll) => ist.length === soll.length && soll.every((x, i) => (STUFE.test(x) ? ist[i] : ohneStufe(ist[i])) === x);
 export const istTabelle = (text) => /[\t;]/.test(text);

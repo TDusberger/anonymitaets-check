@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { arten } from "../src/texte.ts";
 import { browserStarten, FIX, gruppe } from "./hilfen.mjs";
-import { allgemein, FAELLE } from "./rueckmeldung.mjs";
+import { allgemein, FAELLE, ohneStufe } from "./rueckmeldung.mjs";
 import { TJ_ZEILEN, tjSpalten } from "./testdateien.mjs";
 import { serverStarten } from "./vercel-server.mjs";
 
@@ -72,7 +72,7 @@ export async function ausfuehren() {
     for (const [nr, t, soll] of FAELLE) {
       await laden("", datei(`fall-${nr}.txt`, t));
       const ist = await p.evaluate(() => [...document.querySelectorAll(".art")].flatMap((a) => [...a.querySelectorAll(".werttext")].map((w) => `${a.querySelector("h3").firstChild.textContent} ${w.textContent}`)));
-      const erwartet = allgemein(soll).map((x) => { const i = x.indexOf(" "); return `${arten("allgemein")[x.slice(0, i)]} ${x.slice(i + 1)}`; });
+      const erwartet = allgemein(soll).map(ohneStufe).map((x) => { const i = x.indexOf(" "); return `${arten("allgemein")[x.slice(0, i)]} ${x.slice(i + 1)}`; });
       if (ist.sort().join("|") !== erwartet.sort().join("|")) abweichend.push(`Nr. ${nr}: ${ist.join(" | ") || "nichts"}`);
     }
     g.pruefe(`${FAELLE.length} Texte, Art und Wert wie erwartet`, !abweichend.length, abweichend.join("; "));
@@ -142,7 +142,7 @@ export async function ausfuehren() {
     const [l1, l2] = [await lage19("4711999"), await lage19("17")];
     g.pruefe("Klick markiert die richtige Zelle", Math.abs(l1[0] - 400) <= 3 && Math.abs(l1[1] - 680) <= 6 && Math.abs(l2[0] - 300) <= 3 && Math.abs(l2[1] - 660) <= 6, `${l1} ${l2}`);
     // Sehr enge Spalten: pdf.js fasst hier zum Beispiel „17 4711777“ zu einem Textstück zusammen
-    for (const a of [2, 4]) {
+    for (const a of [2, 4, 6]) {
       await laden(`tabellen/tj${a}.pdf`);
       const xs = tjSpalten(TJ_ZEILEN, a), falsch = [];
       g.pruefe(`${a} pt Spaltenabstand: Station, Zimmer und Fallnummer in der Liste`, await p.evaluate(() => { const w = (x) => [...document.querySelectorAll(".art")].filter((e) => e.querySelector("h3").firstChild.textContent === x).flatMap((e) => [...e.querySelectorAll(".werttext")].map((y) => y.textContent)).join(); return `${w("Station")}|${w("Zimmer")}|${w("Fallnummer")}`; }) === "3,4C,4|12,17,11|4711882,4711999,4711777,4711555,4711883");
@@ -151,6 +151,15 @@ export async function ausfuehren() {
         if (Math.abs(m[0] - xs[spalte]) > 3 || Math.abs(m[1] - (750 - 14 * zeile)) > 6 || Math.abs(m[2] - wert.length * 6.6) > 5) falsch.push(`${wert}: ${m} statt ${Math.round(xs[spalte])}`);
       }
       g.pruefe(`${a} pt Spaltenabstand: Klick markiert genau die Zelle`, !falsch.length, falsch.join("; "));
+    }
+    // Mit Edge gedruckt: die Lage ist nur je Spalte bekannt. Linke Kanten einer Spalte gleich (rechtsbündig: rechte), Nachbarzellen getrennt
+    for (const a of [2, 4, 6]) for (const art of ["", "rechts"]) {
+      await laden(`tabellen/abstand${a}${art}.pdf`);
+      const m = {};
+      for (const w of ["12", "17", "11", "4711882", "4711777", "4711883"]) m[w] = await lage19(w);
+      const gleich = (l) => Math.max(...l) - Math.min(...l) <= 2, kante = ([x, , b]) => (art ? x + b : x);
+      g.pruefe(`Edge-Druck, ${a} pt${art && ", rechtsbündig"}: Klick markiert nur die Zelle`, gleich(["12", "17", "11"].map((w) => kante(m[w]))) && gleich(["4711882", "4711777", "4711883"].map((w) => m[w][0]))
+        && [["12", "4711882"], ["17", "4711777"], ["11", "4711883"]].every(([l, r]) => m[l][0] + m[l][2] <= m[r][0] + 2 && m[l][2] < 20 && m[r][2] > 35 && m[r][2] < 55 && Math.abs(m[l][1] - m[r][1]) <= 1), JSON.stringify(m));
     }
     await laden("brief.pdf");
     const hinweise = await text("#hinweise");

@@ -2,27 +2,35 @@
 
 Aufgefallen im Anonymitäts-Check. Alle Beispiele sind erfunden. `⇥` steht für einen Tabulator, `⏎` für einen Zeilenumbruch.
 
-**Stand v1.5.2 (30.12.2026):** Nr. 1 bis 28 sind bis auf Nr. 16 erledigt. Neu sind Nr. 29 bis 32. Am wichtigsten sind Nr. 29 (ein Fund geht seit v1.5.2 verloren) und Nr. 30 (falsche Passwörter mit der Stufe sicher).
+**Stand v1.5.4 (31.12.2026):** Nr. 1 bis 32 sind bis auf Nr. 16 erledigt. Neu sind Nr. 33 und 34, beide älter als v1.5.4.
 
 ## Offen
 
 Alle Beispiele liefen durch das Werkzeug, als .txt und .docx, in beiden Kontexten. Das Ergebnis war jeweils gleich, abgesehen von PATIENT und PERSON.
 
-| Nr. | Text | Erwartet | Tatsächlich mit v1.5.2 |
+| Nr. | Text | Erwartet | Tatsächlich mit v1.5.4 |
 |---|---|---|---|
-| 29 | `Einrichtung: Sonnenhang`, ebenso Morgenrot, Abendsonne, Regenbogen, Wiesengrund; `Träger: Sonnenhang`; `Name⇥Einrichtung⏎Klara Birkenfeld⇥Sonnenhang` | EINRICHTUNG, wenigstens unsicher | **nichts**. Mit v1.5.0 noch gefunden (sicher). „Lindental“ und „St. Agnes“ werden weiter gefunden, wahrscheinlich. |
-| 30 | `Bitte Passwörter regelmäßig ändern.`, `Bitte das Passwort ändern. Wir ändern auch den Plan.`, `Das Passwort lässt sich zurücksetzen. Die Tür lässt sich öffnen.`, `Die Datei passwort.md öffnen`, `Passwort: mindestens acht Zeichen` | nichts | PASSWORT „wörter“, „ändern“ (zweimal), „lässt“ (zweimal), „wort.md“, „mindestens“, alle **sicher**. Der falsche Wert wird danach im ganzen Dokument verfolgt. |
-| 31 | `Arbeitgeber: unbekannt`, `Arbeitgeber: siehe Vertrag`, `Name: Pflichtfeld`, `Telefon: 8 bis 12 Uhr`, `Fax: 3 Seiten`, `Kasse: 20 Euro`, `Beruf: Schichtarbeit`, `Name⇥Größe⇥Farbe⏎Tisch⇥80⇥rot` | nichts, zumindest nicht sicher | ARBEITGEBER, PATIENT/PERSON, TELEFON, KRANKENKASSE und BERUF mit diesem Wert, alle **sicher** |
-| 32 | `Zimmer 20 Quadratmeter`, `Zimmer 3 Tage gebucht`, `Station 5 Minuten entfernt`, `Konto 12000 Euro überzogen`, `Probe 20250 Gramm`, `Einsendung 20251231 bis Jahresende` | nichts | ZIMMER, STATION, KONTONUMMER und AUFTRAGSNUMMER mit der Zahl, alle **sicher**; bei „Gramm“ zusätzlich ORT |
+| 33 | `Passwort erforderlich!`, `Passwort vergessen?`, `Beruf: derzeit ohne`, `Name: N. N.`, `Fax: 2 Blatt`, `Kasse: 3 Kunden`, `Station 7 Haltestellen entfernt`, `Probe 20250 Milliliter` | nichts, zumindest nicht sicher | PASSWORT „erforderlich!“ und „vergessen?“, BERUF „derzeit ohne“, PATIENT/PERSON „N. N“, TELEFON „2 Blatt“, KRANKENKASSE „3 Kunden“, STATION „7“, AUFTRAGSNUMMER „20250“, alle **sicher**; bei „Milliliter“ zusätzlich ORT, wahrscheinlich |
+| 34 | `Das Passwort ist Nordlicht`, `Das Passwort lautet Nordlicht` | PASSWORT „Nordlicht“, wenigstens unsicher | nichts. „Passwort: Sonnenblume“ und „Passwort lautet Katze77“ werden gefunden. |
 | 16 | `Frau Holle ist ein Märchen.` | kaum vermeidbar, nur zur Kenntnis | PATIENT „Holle“, im allgemeinen Kontext PERSON, wahrscheinlich |
 
-Nr. 30 bis 32 sind älter als v1.5.2. Zur Kenntnis aus technischen Texten: `Der Hash sr:users enthält die Namen.` ergibt PFLEGE „users“ (allgemein PERSON), sicher, weil „sr“ als „Schwester“ gilt.
-
 **Vorschläge:**
-- **Nr. 29:** ein einzelnes großgeschriebenes Wort nach „Einrichtung:“ als unsicher melden statt gar nicht, außer es ist ein Sachwort.
-- **Nr. 30:** „Pass“ nur als ganzes Wort (auch vor Umlauten) und ohne Doppelpunkt oder Gleichheitszeichen kein gewöhnliches Wort als Wert. Ein gewöhnliches Wort nie im Dokument weiterverfolgen.
-- **Nr. 31 und 32:** Der Grundsatz aus v1.5.2 („sicher nur mit passendem Wert“, keine Zahl mit Einheit danach) auch für diese Etiketten.
-- **Begründung:** Bei `einrichtung-etikett:teilweise` lautet sie genauso wie bei sicher. Ein Zusatz wie „Name nicht bestätigt“ würde in der Kurzinfo des Werkzeugs sofort erscheinen.
+- **Nr. 33:** Satzzeichen am Wortende („!“, „?“) nicht als Sonderzeichen eines Passworts zählen. „N. N.“ und „derzeit ohne“ als Platzhalter, „Blatt“, „Kunden“, „Haltestellen“ und „Milliliter“ als Einheiten aufnehmen.
+- **Nr. 34:** nach „Passwort ist/lautet“ ein großgeschriebenes Wort als unsicher melden.
+
+## Erledigt mit v1.5.4
+
+Im Werkzeug geprüft und feste Tests, auch mit der Sicherheit.
+
+| Nr. | Text | Fehler mit v1.5.2 | Ergebnis mit v1.5.4 |
+|---|---|---|---|
+| 29 | `Einrichtung: Sonnenhang`, ebenso Morgenrot, Abendsonne, Regenbogen, Wiesengrund; `Träger: Sonnenhang`; `Name⇥Einrichtung⏎Klara Birkenfeld⇥Sonnenhang` | nichts | EINRICHTUNG, unsicher |
+| 30 | `Bitte Passwörter regelmäßig ändern.`, `Bitte das Passwort ändern. Wir ändern auch den Plan.`, `Das Passwort lässt sich zurücksetzen. Die Tür lässt sich öffnen.`, `Die Datei passwort.md öffnen`, `Passwort: mindestens acht Zeichen` | PASSWORT, sicher | nichts. „Passwort: Tr4um!haus“ bleibt sicher. |
+| 31 | `Arbeitgeber: unbekannt`, `Arbeitgeber: siehe Vertrag`, `Name: Pflichtfeld`, `Telefon: 8 bis 12 Uhr`, `Fax: 3 Seiten`, `Kasse: 20 Euro`, `Beruf: Schichtarbeit` | gemeldet, sicher | nichts |
+| 31 | `Name⇥Größe⇥Farbe⏎Tisch⇥80⇥rot` | PATIENT/PERSON „Tisch“, sicher | unsicher, so gewollt: Das Wort könnte ein Nachname sein |
+| 32 | `Zimmer 20 Quadratmeter`, `Zimmer 3 Tage gebucht`, `Station 5 Minuten entfernt`, `Konto 12000 Euro überzogen`, `Probe 20250 Gramm`, `Einsendung 20251231 bis Jahresende` | Nummern, sicher | nichts. „Zimmer 20“ und „Station 5“ allein bleiben sicher. |
+
+Ebenfalls geprüft: „Name: Brecht“ ergibt PATIENT/PERSON „Brecht“, unsicher, auch in einer Spalte „Nachname“. „sr:users“ gilt nicht mehr als Schwester.
 
 ## Erledigt mit v1.5.1 und v1.5.2
 
@@ -43,7 +51,7 @@ Ebenfalls behoben: Die Überschrift „Charge“ neben „Name“ ist keine Pers
 
 ## Nr. 19 an der Ursache behoben
 
-Der Text aus einer PDF enthielt keine leeren Zellen, deshalb verrutschten die Spalten. Der Anonymitäts-Check erkennt die Spalten jetzt an ihrer Lage auf der Seite und setzt vor jede Zelle einen Tabulator je Spalte, auch vor leere Zellen. Die Spaltenerkennung ist aus dem Anonymisierer übernommen (Commit c8769e6).
+Der Text aus einer PDF enthielt keine leeren Zellen, deshalb verrutschten die Spalten. Der Anonymitäts-Check erkennt die Spalten jetzt an ihrer Lage auf der Seite und setzt vor jede Zelle einen Tabulator je Spalte, auch vor leere Zellen. Die Spaltenerkennung kommt seit Auftrag 10 aus dem Paket pdf-textaufbereitung.
 
 | Zeile unter `Name⇥Station⇥Zimmer⇥Fallnummer⇥Telefon` | Vorher | Jetzt |
 |---|---|---|
@@ -53,7 +61,7 @@ Der Text aus einer PDF enthielt keine leeren Zellen, deshalb verrutschten die Sp
 
 **Offene Grenzen, sie liegen nicht am Paket:**
 - **Zwei Spalten:** Tabellen mit nur zwei Spalten werden nicht erkannt. Volle Zeilen stimmen mit v1.4.2 trotzdem. Bei halbleeren Zeilen gilt weiter das Ergebnis von v1.4.0: Ein einzelner Wert wird gemeldet, aber als unsicher.
-- **Sehr enge Spalten** sind seit Auftrag 09 gelöst: Tabellen mit 2, 4 und 6 pt Spaltenabstand (Schriftgröße 11) ergeben denselben Text und dieselben Funde wie mit 12 pt. Es bleiben Sonderfälle, in denen Stationen, Zimmer und Fallnummern weiterhin fehlen: ein Abstand genau so breit wie ein Leerzeichen (etwa 3 pt), rechtsbündige Spalten bei 2 pt und rechtsbündige Nummern, die in jeder vollen Zeile an der Nachbarzelle hängen. Am Paket ist dafür nichts zu tun.
+- **Sehr enge Spalten** (2, 4 und 6 pt) ergeben dieselben Funde wie 12 pt. Die verbleibenden Sonderfälle stehen in TEXTAUFBEREITUNG-RUECKMELDUNG.md.
 
 ## Erledigt mit v1.4.1 und v1.4.2
 

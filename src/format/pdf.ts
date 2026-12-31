@@ -2,14 +2,12 @@
 // pdf.js braucht das DOM und läuft deshalb hier im Hauptthread; das Zerlegen der Datei übernimmt der pdf.js-Worker.
 // Nichts wird nachgeladen (keine CMaps, Standardschriften, WASM). pdfjs-dist ist exakt auf 6.5.438 festgelegt.
 import * as pdfjs from "pdfjs-dist";
+import { breitenMesser, glyphenbreiten, paareLesen, stelleZuRechtecken, textebeneBauen, type Ebenenelement, type Glyphen, type Rechteck, type Schriftstil } from "pdf-textaufbereitung";
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { pdfAngaben } from "../metadaten/pdf.ts";
 import { Lesefehler, type Block, type Inhalt, type Luecke, type Spanne } from "../modell.ts";
 import { bilderFinden } from "./pdfbilder.ts";
-import { seitentextBauen, stelleZuRechtecken, type Rechteck, type Glyphen, type Schriftstil, type Textelement } from "./pdftext.ts";
-import { paareLesen } from "./unterschneidung.ts";
-import { breitenMesser, glyphenbreiten } from "./zellen.ts";
 
 export type { PDFDocumentProxy };
 
@@ -90,7 +88,7 @@ const ohneText = (nr: number) => `Seite ${nr} enthält keinen auslesbaren Text �
 
 async function textelemente(seite: PDFPageProxy) {
   const t = await seite.getTextContent();
-  return { elemente: (t.items.filter((i) => "str" in i) as Textelement[]).map((i) => ({ ...i, str: i.str.normalize("NFC") })), stile: t.styles as Record<string, Schriftstil> };
+  return { elemente: (t.items.filter((i) => "str" in i) as Ebenenelement[]).map((i) => ({ ...i, str: i.str.normalize("NFC") })), stile: t.styles as Record<string, Schriftstil> };
 }
 
 /** Zeichenbreite in einer Ersatzschrift, falls die Seite eine Glyphe nicht zeichnet (1/1000 der Schriftgröße). */
@@ -101,6 +99,7 @@ function messe(z: string): number | undefined {
   messen.font = "1000px Arial, sans-serif";
   return messen.measureText(z).width;
 }
+/** Für textebeneBauen. Prüfung und Vorschau müssen dieselben Angaben übergeben, sonst passen die Stellen nicht. */
 const glyphenVon = (befehle: { fnArray: number[]; argsArray: unknown[] }): Glyphen => ({ breite: breitenMesser(glyphenbreiten(pdfjs.OPS, befehle), messe), paare: paareLesen(pdfjs.OPS, befehle) });
 
 export async function pdfLesen(doc: PDFDocumentProxy, melden: (nr: number, von: number) => void, gilt: () => boolean): Promise<Inhalt | null> {
@@ -113,7 +112,7 @@ export async function pdfLesen(doc: PDFDocumentProxy, melden: (nr: number, von: 
     melden(nr, doc.numPages);
     const seite = await doc.getPage(nr);
     const { elemente } = await textelemente(seite), befehle = await seite.getOperatorList();
-    const { text } = seitentextBauen(elemente, glyphenVon(befehle));
+    const { text } = textebeneBauen(elemente, glyphenVon(befehle));
     if (text.trim()) bloecke.push({ bereich: "text", ort: `Seite ${nr}`, gruppe: `seite${nr}`, text, seite: nr, zeilenZaehlen: true });
     if (KAPUTT.test(text)) hinweise.push(unlesbar(nr));
     const bilder = bilderFinden(befehle, pdfjs.OPS);
@@ -165,7 +164,7 @@ export async function seiteZeichnen(doc: PDFDocumentProxy, nr: number, breite: n
   canvas.height = Math.ceil(ansicht.height);
   await seite.render({ canvas, viewport: ansicht, background: "#ffffff" }).promise;
   const { elemente, stile } = await textelemente(seite);
-  const glyphen = glyphenVon(await seite.getOperatorList()), seitentext = seitentextBauen(elemente, glyphen);
+  const glyphen = glyphenVon(await seite.getOperatorList()), seitentext = textebeneBauen(elemente, glyphen);
   const zuMarke = (r: Rechteck): Marke => {
     const [a, b] = eins.convertToViewportPoint(r.x1, r.y1), [c, d] = eins.convertToViewportPoint(r.x2, r.y2);
     return { links: Math.min(a, c) / eins.width, oben: Math.min(b, d) / eins.height, breite: Math.abs(a - c) / eins.width, hoehe: Math.abs(b - d) / eins.height };

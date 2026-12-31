@@ -69,7 +69,7 @@ for (const d of start) if (/ladeWoerterbuecher|Mod 97/.test(text(d))) fehler(`${
 
 // ---- 4) Schriften, Lizenzen, Kopf-Modul, Farben ----
 for (const s of ["inter-latin-400", "inter-latin-500", "inter-latin-600", "outfit-latin-300", "outfit-latin-500"]) if (!dateien.some((d) => d.startsWith(`assets/${s}-normal-`) && d.endsWith(".woff2"))) fehler(`Schrift fehlt: ${s}`);
-for (const n of ["pdf.js", "fflate", "Inter", "Outfit"]) if (!html.includes(`<b>${n}</b>`)) fehler(`index.html: Lizenz für ${n} fehlt`);
+for (const n of ["pdf.js", "fflate", "pdf-textaufbereitung", "Inter", "Outfit"]) if (!html.includes(`<b>${n}</b>`)) fehler(`index.html: Lizenz für ${n} fehlt`);
 if ((html.match(/SIL OPEN FONT LICENSE Version 1\.1/g) ?? []).length !== 2) fehler("index.html: zwei OFL-Lizenztexte erwartet");
 if (/\{\{\w+\}\}/.test(html)) fehler("index.html: offener Platzhalter");
 const lizenzen = dateien.find((d) => /^assets\/lizenzen-[\w-]+\.js$/.test(d));

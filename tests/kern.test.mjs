@@ -7,16 +7,14 @@ import { formatErkennen } from "../src/format/erkennen.ts";
 import { textDekodieren, trennzeichen } from "../src/format/text.ts";
 import { lesen, pruefen as pruefenMit } from "../src/pruefen.ts";
 import { getDocument, OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
-import { seitentextBauen, trennen } from "../src/format/pdftext.ts";
-import { paareLesen } from "../src/format/unterschneidung.ts";
-import { breitenMesser, glyphenbreiten } from "../src/format/zellen.ts";
+import { breitenMesser, glyphenbreiten, paareLesen, textebeneBauen, trennen } from "pdf-textaufbereitung";
 import { bilderFinden } from "../src/format/pdfbilder.ts";
 import { ARTEN, arten, inhaltUngeprueft, NICHTS, reihenfolge, STUFEN, stufenRang, zusammenfassung } from "../src/texte.ts";
 import { ERSETZ_TYPEN, SICHERHEITEN } from "personendaten-erkennung";
 import { FIX, gruppe, PROJEKT } from "./hilfen.mjs";
 import { gruppieren } from "../src/liste.ts";
 import { inhaltVon } from "../src/modell.ts";
-import { allgemein, FAELLE, istTabelle } from "./rueckmeldung.mjs";
+import { allgemein, FAELLE, istTabelle, wieErwartet } from "./rueckmeldung.mjs";
 import { TJ_ZEILEN, tjSpalten, wordAusText } from "./testdateien.mjs";
 
 // Wo nichts anderes steht, im Kontext Medizin geprüft (dort sind PATIENT und PERSON unterscheidbar)
@@ -107,10 +105,10 @@ export async function ausfuehren() {
   const ohneLeer = (t) => t.replace(/\s/g, "");
   const stueckeStimmen = (s, e) => s.stuecke.every((x) => s.text.startsWith(x.element.str, x.start)) && s.stuecke.every((x, i) => !i || x.start >= s.stuecke[i - 1].start + s.stuecke[i - 1].element.str.length)
     && s.stuecke.map((x) => ohneLeer(x.element.str)).join("") === trennen(e).map((x) => ohneLeer(x.element.str)).join("");
-  const ABSTAENDE = [2, 4, 6, 12].flatMap((a) => [`abstand${a}`, `abstand${a}gedreht`, `tj${a}`, ...(a > 2 ? [`abstand${a}rechts`] : [])]);
+  const ABSTAENDE = [2, 4, 6, 12].flatMap((a) => [`abstand${a}`, `abstand${a}gedreht`, `tj${a}`, `abstand${a}rechts`]);
   const RUMPF = (t) => t.replace(/^Stationsliste vom 02\.05\.2025⏎|⏎Erstellt von der Stationsleitung\.$/g, "");
   for (const n of ["halbleer", "eng", "rechtsbuendig", "gedreht", "mitText", ...ABSTAENDE]) {
-    const [e] = await elementeVon(bytes(`tabellen/${n}.pdf`)), s = seitentextBauen(e, e.glyphen), t = RUMPF(zeigen(s.text));
+    const [e] = await elementeVon(bytes(`tabellen/${n}.pdf`)), s = textebeneBauen(e, e.glyphen), t = RUMPF(zeigen(s.text));
     g.pruefe(`${n}: ein Tabulator je Spalte, auch vor leeren Zellen`, n === "mitText" ? t.includes(`⏎${SOLL19}⏎`) && t.split(SOLL19).every((x) => zeigen(grundtext(e)).includes(x)) : t === SOLL19, t === SOLL19 || n === "mitText" ? "" : t);
     g.pruefe(`${n}: jedes Textstück genau einmal, an seiner Stelle`, stueckeStimmen(s, e));
     if (n === "mitText") continue;
@@ -120,25 +118,16 @@ export async function ausfuehren() {
   }
   // Lage: Die geteilten Zellen stehen genau dort, wo tjPdf sie gezeichnet hat (pdf.js liefert „030 23125123“ in zwei Stücken: dann zählt das erste)
   for (const a of [2, 4]) {
-    const [e] = await elementeVon(bytes(`tabellen/tj${a}.pdf`)), xs = tjSpalten(TJ_ZEILEN, a), s = seitentextBauen(e, e.glyphen);
+    const [e] = await elementeVon(bytes(`tabellen/tj${a}.pdf`)), xs = tjSpalten(TJ_ZEILEN, a), s = textebeneBauen(e, e.glyphen);
     const falsch = TJ_ZEILEN.flatMap((z, i) => z.flatMap((c, k) => (!c || s.stuecke.some(({ element: x }) => (x.str === c || x.str === c.split(" ")[0]) && Math.abs(x.transform[4] - xs[k]) < 0.1 && Math.abs(x.transform[5] - (750 - 14 * i)) < 0.1 && Math.abs(x.width - 6.6 * x.str.length) < 0.1) ? [] : [c])));
     g.pruefe(`tj${a}: jede Zelle an ihrer gezeichneten Stelle`, !falsch.length && e.some((x) => /Station Zimmer/.test(x.str)), falsch.join());
   }
   const [un] = await elementeVon(bytes("tabellen/abstand2.pdf")), te = [...un.glyphen.paare].find(([k]) => k.endsWith("\nTe"));
   g.pruefe("Unterschneidung „Te“ aus den Zeichenbefehlen gelesen", te && te[1] < -90 && te[1] > -130, te?.[1]);
   // Grenzen: Diese engen Tabellen werden nicht erkannt, der Text bleibt wie bisher
-  for (const n of ["fliesstext", "zweispaltig", "brief", "formular", "zweiSpalten", "ohneKopf", "eineZeile", "blocksatz", "zweispaltigBlocksatz", "zweiSpaltenEng", "zweiSpaltenRechts", "wieLeerzeichen", "telefonRechts", "abstand2rechts", "../brief", "../bilder", "../zeichen"]) {
+  for (const n of ["fliesstext", "zweispaltig", "brief", "formular", "zweiSpalten", "ohneKopf", "eineZeile", "blocksatz", "zweispaltigBlocksatz", "zweiSpaltenEng", "zweiSpaltenRechts", "wieLeerzeichen", "telefonRechts", "../brief", "../bilder", "../zeichen"]) {
     const alle = await elementeVon(bytes(`tabellen/${n}.pdf`));
-    g.pruefe(`${n.replace("../", "")}: keine Tabelle, zeichengleich`, alle.every((e) => seitentextBauen(e, e.glyphen).text === grundtext(e)) && alle.some((e) => grundtext(e).length > 20));
-  }
-  const nachbar = join(PROJEKT, "..", "anonymisierer", "src", "einlesen"), lf = (d) => readFileSync(d, "utf8").replace(/\r\n/g, "\n");
-  const kopie = (d) => lf(join(PROJEKT, "src", "format", d)).split("// ⎯⎯ Ende der Kopie")[0].split("// ⎯⎯ Kopie\n").slice(1).map((x) => x.trim());
-  for (const [eigen, dort, zahl] of [["spalten.ts", "zeilen.ts", 9], ["zellen.ts", "zellen.ts", 1]]) {
-    const teile = kopie(eigen);
-    g.pruefe(`${eigen}: kopierte Abschnitte vorhanden`, teile.length === zahl);
-    // Nur Auskunft: Dort kann gerade gearbeitet werden. zellen.ts ist eine ganze Datei und muss auch am Ende gleich sein
-    const quelle = join(nachbar, dort);
-    if (existsSync(quelle)) console.log((eigen === "zellen.ts" ? teile[0] === lf(quelle).trim() : teile.every((x) => lf(quelle).includes(x))) ? `  · ${eigen} ist gleich der Fassung im anonymisierer` : `  ! ${eigen} weicht von der Fassung im anonymisierer ab`);
+    g.pruefe(`${n.replace("../", "")}: keine Tabelle, zeichengleich`, alle.every((e) => textebeneBauen(e, e.glyphen).text === grundtext(e)) && alle.some((e) => grundtext(e).length > 20));
   }
 
   g.abschnitt("Dateiname");
@@ -242,8 +231,8 @@ export async function ausfuehren() {
     const roh = new TextEncoder().encode(text), falsch = [];
     for (const [f, n, b] of [["text", "x.txt", roh], ...(istTabelle(text) ? [["text", "x.csv", roh]] : []), ["word", "x.docx", wordAusText(text)]]) {
       for (const [k, erwartet] of [["medizin", soll], ["allgemein", allgemein(soll)]]) {
-        const ist = (await pruefen(lesen(f, n, b), n, k)).treffer.filter((t) => t.art !== "METADATEN").map((t) => `${t.art} ${t.text}`);
-        if (ist.join("|") !== erwartet.join("|")) falsch.push(`${n} (${k}): ${ist.join(" | ") || "nichts"}`);
+        const ist = (await pruefen(lesen(f, n, b), n, k)).treffer.filter((t) => t.art !== "METADATEN").map((t) => `${t.art} ${t.text} ${t.sicherheit}`);
+        if (!wieErwartet(ist, erwartet)) falsch.push(`${n} (${k}): ${ist.join(" | ") || "nichts"}`);
       }
     }
     g.pruefe(`Nr. ${nr}: ${text.replace(/\t/g, "⇥").replace(/\n/g, "⏎")}`, !falsch.length, falsch.join("; "));

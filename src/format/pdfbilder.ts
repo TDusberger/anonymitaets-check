@@ -1,5 +1,5 @@
 // Zählt die Bilder einer PDF-Seite anhand der Zeichenbefehle von pdf.js und liefert ihre Lage. Ohne pdf.js-Import (Tests in Node).
-import type { Rechteck } from "./pdftext.ts";
+import type { Rechteck } from "pdf-textaufbereitung";
 
 type Matrix = number[];
 type Befehle = Record<string, number>;

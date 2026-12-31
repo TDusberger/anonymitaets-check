@@ -55,4 +55,4 @@ Dateien und Ergebnisse verlassen das Gerät nicht. Es gelten [Impressum](https:/
 
 ## Lizenz
 
-[MIT](LICENSE). Bibliotheken, Schriften und Wortlisten haben eigene Lizenzen, sie stehen auf der Seite unter **Lizenzen**: pdf.js (Apache-2.0), fflate (MIT), Inter und Outfit (SIL OFL 1.1), [personendaten-erkennung](https://github.com/TDusberger/personendaten-erkennung) (MIT, Wortlisten abweichend).
+[MIT](LICENSE). Bibliotheken, Schriften und Wortlisten haben eigene Lizenzen, sie stehen auf der Seite unter **Lizenzen**: pdf.js (Apache-2.0), fflate (MIT), [pdf-textaufbereitung](https://github.com/TDusberger/pdf-textaufbereitung) (MIT), Inter und Outfit (SIL OFL 1.1), [personendaten-erkennung](https://github.com/TDusberger/personendaten-erkennung) (MIT, Wortlisten abweichend).
