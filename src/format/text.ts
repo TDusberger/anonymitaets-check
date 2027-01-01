@@ -36,7 +36,7 @@ export function textLesen(b: Uint8Array, name: string): Inhalt {
   const csv = /\.csv$/i.test(name);
   const bloecke = csv ? csvBloecke(text) : text.split(/\r\n|\r|\n/).flatMap((z, i): Block[] =>
     teilen(z).map((t, j, alle) => ({ bereich: "text", ort: `Zeile ${i + 1}${alle.length > 1 ? ` (Teil ${j + 1})` : ""}`, gruppe: "text", text: t })));
-  return { format: `${csv ? "CSV-Tabelle" : /\.md$/i.test(name) ? "Markdown-Text" : "Textdatei"} (${zeichensatz})`, bloecke, meta: [], hinweise: [], ungeprueft: [] };
+  return { format: `${csv ? "CSV-Tabelle" : /\.md$/i.test(name) ? "Markdown-Text" : "Textdatei"} (${zeichensatz})`, bloecke, meta: [], hinweise: [], ungeprueft: [], zweifelhaft: [] };
 }
 
 /** Trennzeichen: das, was in den ersten Zeilen außerhalb von Anführungszeichen am häufigsten vorkommt. */

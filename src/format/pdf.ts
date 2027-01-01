@@ -2,11 +2,11 @@
 // pdf.js braucht das DOM und läuft deshalb hier im Hauptthread; das Zerlegen der Datei übernimmt der pdf.js-Worker.
 // Nichts wird nachgeladen (keine CMaps, Standardschriften, WASM). pdfjs-dist ist exakt auf 6.5.438 festgelegt.
 import * as pdfjs from "pdfjs-dist";
-import { breitenMesser, glyphenbreiten, paareLesen, stelleZuRechtecken, textebeneBauen, type Ebenenelement, type Glyphen, type Rechteck, type Schriftstil } from "pdf-textaufbereitung";
+import { breitenMesser, glyphenbreiten, paareLesen, stelleZuRechtecken, textebeneBauen, type Ebenenelement, type Glyphen, type Rechteck, type Schriftstil, type Textebene } from "pdf-textaufbereitung";
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { pdfAngaben } from "../metadaten/pdf.ts";
-import { Lesefehler, type Block, type Inhalt, type Luecke, type Spanne } from "../modell.ts";
+import { Lesefehler, type Block, type Inhalt, type Luecke, type Spanne, type Zweifel } from "../modell.ts";
 import { bilderFinden } from "./pdfbilder.ts";
 
 export type { PDFDocumentProxy };
@@ -99,21 +99,27 @@ function messe(z: string): number | undefined {
   messen.font = "1000px Arial, sans-serif";
   return messen.measureText(z).width;
 }
-/** Für textebeneBauen. Prüfung und Vorschau müssen dieselben Angaben übergeben, sonst passen die Stellen nicht. */
 const glyphenVon = (befehle: { fnArray: number[]; argsArray: unknown[] }): Glyphen => ({ breite: breitenMesser(glyphenbreiten(pdfjs.OPS, befehle), messe), paare: paareLesen(pdfjs.OPS, befehle) });
+/** Gemeinsam für Prüfung und Vorschau, sonst passen die Stellen nicht. Mehrzeilige Zellen („Yasemin⏎Oberreit“) werden zusammengefasst. */
+const seitentextBauen = (elemente: Ebenenelement[], glyphen: Glyphen): Textebene => textebeneBauen(elemente, glyphen, { zellenZusammenfassen: true });
 
 export async function pdfLesen(doc: PDFDocumentProxy, melden: (nr: number, von: number) => void, gilt: () => boolean): Promise<Inhalt | null> {
   const bloecke: Block[] = [];
   const hinweise: string[] = [];
   const ungeprueft: Luecke[] = [];
+  const zweifelhaft: Zweifel[] = [];
   const autoren = new Set<string>();
   for (let nr = 1; nr <= doc.numPages; nr++) {
     if (!gilt()) return null;
     melden(nr, doc.numPages);
     const seite = await doc.getPage(nr);
     const { elemente } = await textelemente(seite), befehle = await seite.getOperatorList();
-    const { text } = textebeneBauen(elemente, glyphenVon(befehle));
+    const { text, zweifelhafteTabellen } = seitentextBauen(elemente, glyphenVon(befehle));
     if (text.trim()) bloecke.push({ bereich: "text", ort: `Seite ${nr}`, gruppe: `seite${nr}`, text, seite: nr, zeilenZaehlen: true });
+    for (const { start, ende, grund } of zweifelhafteTabellen) {
+      const zeile = (bis: number) => text.slice(0, bis).split("\n").length;
+      zweifelhaft.push({ ort: `Seite ${nr}, Zeile ${zeile(start)} bis ${zeile(ende)}`, seite: nr, spanne: [start, ende], grund });
+    }
     if (KAPUTT.test(text)) hinweise.push(unlesbar(nr));
     const bilder = bilderFinden(befehle, pdfjs.OPS);
     if (bilder.length) ungeprueft.push({ ort: `Seite ${nr}`, anzahl: { bild: bilder.length }, seite: nr, rechtecke: bilder.map((r) => [r.x1, r.y1, r.x2, r.y2]) });
@@ -145,7 +151,7 @@ export async function pdfLesen(doc: PDFDocumentProxy, melden: (nr: number, von: 
   for (const a of autoren) meta.push({ titel: "Name an Anmerkungen", wert: a });
   const anhaenge = ((await doc.getAttachments().catch(() => null)) as Map<string, unknown> | null)?.size ?? 0;
   if (anhaenge) ungeprueft.push({ ort: "Anhang der PDF", anzahl: { datei: anhaenge } });
-  return { format: `PDF-Dokument, ${doc.numPages === 1 ? "1 Seite" : `${doc.numPages} Seiten`}`, bloecke, meta, hinweise, ungeprueft };
+  return { format: `PDF-Dokument, ${doc.numPages === 1 ? "1 Seite" : `${doc.numPages} Seiten`}`, bloecke, meta, hinweise, ungeprueft, zweifelhaft };
 }
 
 // ---------- Vorschau ----------
@@ -164,7 +170,7 @@ export async function seiteZeichnen(doc: PDFDocumentProxy, nr: number, breite: n
   canvas.height = Math.ceil(ansicht.height);
   await seite.render({ canvas, viewport: ansicht, background: "#ffffff" }).promise;
   const { elemente, stile } = await textelemente(seite);
-  const glyphen = glyphenVon(await seite.getOperatorList()), seitentext = textebeneBauen(elemente, glyphen);
+  const glyphen = glyphenVon(await seite.getOperatorList()), seitentext = seitentextBauen(elemente, glyphen);
   const zuMarke = (r: Rechteck): Marke => {
     const [a, b] = eins.convertToViewportPoint(r.x1, r.y1), [c, d] = eins.convertToViewportPoint(r.x2, r.y2);
     return { links: Math.min(a, c) / eins.width, oben: Math.min(b, d) / eins.height, breite: Math.abs(a - c) / eins.width, hoehe: Math.abs(b - d) / eins.height };

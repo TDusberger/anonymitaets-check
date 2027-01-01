@@ -3,7 +3,7 @@
 import { el } from "./dom.ts";
 import { inhaltUngeprueft } from "./texte.ts";
 import { seiteZeichnen, type PDFDocumentProxy } from "./format/pdf.ts";
-import type { Block, Luecke, Pruefung, Treffer } from "./modell.ts";
+import type { Block, Luecke, Pruefung, Treffer, Zweifel } from "./modell.ts";
 
 /** Textansicht: so viele Blöcke bzw. Zeichen je Abschnitt. */
 const BLOECKE = 250, ZEICHEN = 40_000;
@@ -22,7 +22,7 @@ export class Vorschau {
   private pdf: PDFDocumentProxy | null = null;
   private abschnitte: number[][] = []; // Text: Blocknummern je Abschnitt
   private seite = 0;
-  private aktiv: Treffer | Luecke | null = null;
+  private aktiv: Treffer | Luecke | Zweifel | null = null;
   private lauf = 0;
   private abgehakt: Set<Treffer>;
 
@@ -78,20 +78,20 @@ export class Vorschau {
   }
 
   /** Springt zur Stelle und hebt sie hervor. */
-  async zeigen(t: Treffer | Luecke): Promise<void> {
+  async zeigen(t: Treffer | Luecke | Zweifel): Promise<void> {
     if (!this.p) return;
     this.aktiv = t;
-    const block = "art" in t ? t.block : t.nach ?? -1;
+    const block = "art" in t ? t.block : "nach" in t ? t.nach ?? -1 : -1;
     const ziel = this.pdf ? ("art" in t ? this.p.bloecke[block].seite! : t.seite!) - 1 : Math.max(0, this.abschnitte.findIndex((a) => a.includes(block)));
     const lauf = this.lauf;
-    if (ziel !== this.seite || !this.flaeche.querySelector("[data-treffer], [data-luecke]")) await this.gehe(ziel);
+    if (ziel !== this.seite || !this.flaeche.querySelector("[data-treffer], [data-luecke], [data-zweifel]")) await this.gehe(ziel);
     if (lauf !== this.lauf && this.aktiv !== t) return; // inzwischen anderer Treffer oder andere Datei
     this.markenNachfuehren();
     const marke = this.flaeche.querySelector<HTMLElement>(".aktiv");
     if (!marke) return;
     // Nur die Vorschaufläche rollen, nicht die ganze Seite
     const f = this.flaeche.getBoundingClientRect(), m = marke.getBoundingClientRect();
-    this.flaeche.scrollTop += m.top - f.top - f.height / 3;
+    this.flaeche.scrollTop += m.top - f.top - Math.min(f.height / 3, Math.max(12, (f.height - m.height) / 2));
   }
 
   /** Nimmt die Hervorhebung weg (Treffer im Dateinamen stehen nicht in der Vorschau). */
@@ -105,6 +105,7 @@ export class Vorschau {
       m.classList.toggle("abgehakt", !!t && this.abgehakt.has(t));
     }
     for (const m of this.flaeche.querySelectorAll<HTMLElement>("[data-luecke]")) m.classList.toggle("aktiv", this.p?.ungeprueft[Number(m.dataset.luecke)] === this.aktiv);
+    for (const m of this.flaeche.querySelectorAll<HTMLElement>("[data-zweifel]")) m.classList.toggle("aktiv", this.p?.zweifelhaft[Number(m.dataset.zweifel)] === this.aktiv);
   }
 
   private textZeichnen(): void {
@@ -170,6 +171,14 @@ export class Vorschau {
         blatt.append(d);
       }
     };
+    // Zuerst, damit die Treffer darüber liegen: eine Fläche um alle Zeilen der Tabelle
+    p.zweifelhaft.forEach((z, i) => {
+      const zeilen = z.seite === nr ? marken({}, z.spanne) : [];
+      if (!zeilen.length) return;
+      const links = Math.min(...zeilen.map((m) => m.links)), oben = Math.min(...zeilen.map((m) => m.oben));
+      const breite = Math.max(...zeilen.map((m) => m.links + m.breite)) - links, hoehe = Math.max(...zeilen.map((m) => m.oben + m.hoehe)) - oben;
+      markieren({ class: "zweifelmarke", "data-zweifel": String(i) }, [{ links, oben, breite, hoehe }]);
+    });
     p.ungeprueft.forEach((l, i) => { if (l.seite === nr) for (const rechteck of l.rechtecke ?? []) markieren({ class: "bildmarke", "data-luecke": String(i) }, marken({ rechteck }, [0, 0])); });
     p.treffer.forEach((t, i) => {
       const b = p.bloecke[t.block];

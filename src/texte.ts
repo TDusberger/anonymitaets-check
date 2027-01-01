@@ -1,6 +1,6 @@
 // Texte der Seite: Bezeichnungen der Arten, Zusammenfassung, Hinweise.
 import type { ErsetzTyp, Sicherheit } from "personendaten-erkennung";
-import { hatText, type Art, type Kontext, type Luecke, type Pruefung, type Sorte } from "./modell.ts";
+import { hatText, type Art, type Kontext, type Luecke, type Pruefung, type Sorte, type Zweifel } from "./modell.ts";
 
 /** Adresse des Repositories (gleich dem Feld „quellcode“ in apps.ts des Kopf-Moduls); erlaubter externer Link in scripts/check-build.mjs. */
 export const QUELLCODE = "https://github.com/TDusberger/anonymitaets-check";
@@ -54,17 +54,33 @@ export const lueckenText = (l: Luecke[]) => (Object.keys(SORTEN) as Sorte[]).fla
 }).join(", ");
 export const inhaltUngeprueft = (l: Luecke) => `${lueckenText([l])} – Inhalt wird nicht geprüft`;
 
-/** Zusammenfassung über der Liste. Sagt nie, die Datei sei frei von Personendaten. */
-export function zusammenfassung(p: Pick<Pruefung, "treffer" | "bloecke" | "ungeprueft">): { titel: string; unsicher: string; zusatz: string; luecken: string } {
+export const ZWEIFEL = "Nicht sicher gelesene Tabellen";
+export const ZWEIFEL_WARNUNG = "Diese Tabelle konnte nicht sicher gelesen werden. Angaben darin können fehlen, auch ganze Namen. Bitte selbst prüfen.";
+/** Gründe aus pdf-textaufbereitung in einfachen Worten. Die Seite gibt es nur auf Deutsch, das Englische liegt bereit. */
+export const GRUENDE: Record<string, { de: string; en: string }> = {
+  "Kopf mit Spaltenbezeichnungen, Spalten nicht getrennt": {
+    de: "Die Spalten stehen so dicht nebeneinander, dass nicht klar ist, wo eine aufhört und die nächste anfängt.",
+    en: "The columns are so close together that it is unclear where one ends and the next begins.",
+  },
+};
+const GRUND_UNBEKANNT = { de: "Der Aufbau der Tabelle war nicht eindeutig zu erkennen.", en: "The layout of the table could not be recognised clearly." };
+export const grundText = (grund: string, sprache: "de" | "en" = "de") => (Object.hasOwn(GRUENDE, grund) ? GRUENDE[grund] : GRUND_UNBEKANNT)[sprache];
+const zweifelText = (z: Zweifel[]) => (z.length === 1 ? "1 Tabelle konnte nicht sicher gelesen werden. Angaben darin können fehlen, auch ganze Namen. Bitte selbst prüfen."
+  : z.length ? `${z.length} Tabellen konnten nicht sicher gelesen werden. Angaben darin können fehlen, auch ganze Namen. Bitte selbst prüfen.` : "");
+
+/** Zusammenfassung über der Liste. Sagt nie, die Datei sei frei von Personendaten, und bei zweifelhaften Tabellen auch nicht, es sei nichts gefunden. */
+export function zusammenfassung(p: Pick<Pruefung, "treffer" | "bloecke" | "ungeprueft" | "zweifelhaft">): { titel: string; zweifel: string; unsicher: string; zusatz: string; luecken: string } {
   const luecken = p.ungeprueft.length ? `${UNGEPRUEFT}: ${lueckenText(p.ungeprueft)}. Bitte selbst ansehen.` : "";
   const n = p.treffer.length, k = new Set(p.treffer.map((t) => t.art)).size;
-  if (!n) return { titel: NICHTS, unsicher: "", zusatz: "", luecken };
+  const zweifel = zweifelText(p.zweifelhaft);
+  if (!n) return { titel: zweifel || NICHTS, zweifel: "", unsicher: "", zusatz: "", luecken };
   const imText = p.treffer.some((t) => t.block >= 0 && p.bloecke[t.block].bereich !== "dateiname");
   const u = p.treffer.filter((t) => t.sicherheit === "unsicher").length;
   return {
+    zweifel,
     unsicher: u ? `Davon ${u} unsicher – bitte besonders prüfen.` : "",
     titel: `${n} ${n === 1 ? "Hinweis" : "Hinweise"} in ${k} ${k === 1 ? "Art" : "Arten"} gefunden`,
-    zusatz: !imText && hatText(p) ? NICHTS_IM_TEXT : "", luecken,
+    zusatz: !zweifel && !imText && hatText(p) ? NICHTS_IM_TEXT : "", luecken,
   };
 }
 

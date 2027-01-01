@@ -81,6 +81,16 @@ export interface Luecke {
   nach?: number;
 }
 
+/** PDF: Tabelle, deren Spalten sich nicht sicher trennen ließen. Die Erkennung kann dort Angaben ganz übersehen. */
+export interface Zweifel {
+  ort: string;
+  seite: number;
+  /** Stelle im Text der Seite. */
+  spanne: Spanne;
+  /** Grund im Wortlaut von pdf-textaufbereitung; die Übersetzung steht in texte.ts. */
+  grund: string;
+}
+
 /** Aus einer Datei gelesener Inhalt, vor der Erkennung. */
 export interface Inhalt {
   format: string;
@@ -88,6 +98,7 @@ export interface Inhalt {
   meta: Meta[];
   hinweise: string[];
   ungeprueft: Luecke[];
+  zweifelhaft: Zweifel[];
 }
 
 export interface Pruefung extends Inhalt {
@@ -99,8 +110,8 @@ export interface Pruefung extends Inhalt {
 export const hatText = (p: { bloecke: Block[] }) => p.bloecke.some((b) => b.bereich !== "dateiname");
 
 /** Der gelesene Inhalt einer Prüfung, um ihn mit anderem Kontext noch einmal zu prüfen. */
-export function inhaltVon({ format, bloecke, meta, hinweise, ungeprueft }: Pruefung): Inhalt {
-  return { format, bloecke: bloecke.filter((b) => b.bereich !== "dateiname"), meta, hinweise, ungeprueft };
+export function inhaltVon({ format, bloecke, meta, hinweise, ungeprueft, zweifelhaft }: Pruefung): Inhalt {
+  return { format, bloecke: bloecke.filter((b) => b.bereich !== "dateiname"), meta, hinweise, ungeprueft, zweifelhaft };
 }
 
 /** Fehler mit einer Meldung, die so angezeigt wird. */

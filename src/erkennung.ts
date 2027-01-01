@@ -1,5 +1,5 @@
 // Text der Blöcke an das Paket personendaten-erkennung geben und die Funde wieder den Blöcken zuordnen.
-import { erstelleSitzung, ladeWoerterbuecher, type Fund } from "personendaten-erkennung";
+import { erstelleSitzung, ladeWoerterbuecher, SICHERHEITEN, type Fund, type Sicherheit } from "personendaten-erkennung";
 import type { Block, Kontext, Spanne, Treffer } from "./modell.ts";
 
 /**
@@ -16,6 +16,14 @@ export function fundstelle(b: Block, start: number): string {
   if (b.zeilenZaehlen) return `${b.ort}, Zeile ${b.text.slice(0, start).split("\n").length}`;
   const zelle = b.zellen?.findLast((z) => z.start <= start);
   return zelle ? `${b.ort}, ${zelle.name}` : b.ort;
+}
+
+/** Stufe und Begründung eines Funds. Was diese Fassung nicht kennt (künftige Stufen des Pakets), gilt als unsicher. */
+export function einordnen(f: { sicherheit?: string; begruendung?: string }): { sicherheit: Sicherheit; begruendung: string } {
+  return {
+    sicherheit: SICHERHEITEN.find((s) => s === f.sicherheit) ?? "unsicher",
+    begruendung: f.begruendung?.trim() || "Aus dem Zusammenhang vermutet",
+  };
 }
 
 interface Stueck { text: string; teile: { block: number; ab: number }[] }
@@ -56,7 +64,7 @@ export async function erkennen(bloecke: Block[], kontext: Kontext, melden: (ante
     const b = bloecke[block];
     if (b.geloescht && !trifft(b.geloescht, start, ende)) return;
     treffer.push({
-      art: f.typ, block, start, ende, begruendung: f.begruendung, sicherheit: f.sicherheit ?? "unsicher",
+      art: f.typ, block, start, ende, ...einordnen(f),
       text: b.text.slice(start, ende).replace(/\s+/g, " "), ort: fundstelle(b, start),
       ...(b.geloescht ? { geloescht: true } : {}), ...(trifft(b.ausgeblendet, start, ende) ? { ausgeblendet: true } : {}),
     });

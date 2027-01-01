@@ -1,61 +1,60 @@
-# Bericht: Anonymitäts-Check, Auftrag 10 (31.12.2026)
+# Bericht: Anonymitäts-Check, Auftrag 11 (01.01.2027)
 
-Das Werkzeug nutzt jetzt pdf-textaufbereitung v1.0.0 und personendaten-erkennung v1.5.4. Von allen Test-PDFs ändert sich nur eine, und zwar zum Besseren. Nr. 29 bis 32 sind erledigt. Alle 499 Prüfungen bestehen. Nichts ist committet, an den Paketen und am Anonymisierer wurde nichts geändert.
+Das Werkzeug nutzt jetzt personendaten-erkennung v1.6.1 und pdf-textaufbereitung v1.1.0; auf allen bisherigen Testdateien bleiben Text, Lage und Funde gleich. Tabellen in PDFs, die sich nicht sicher lesen lassen, erscheinen als Warnung ganz oben in der Liste und als rote Fläche in der Vorschau. Alle 554 Prüfungen bestehen, committet ist nichts.
 
 ## Umgesetzt
 
-- **Versionen:** Beide Pakete sind ausdrücklich mit Tag installiert. Der Versionstest vergleicht für beide `package.json`, Sperrdatei und installierte Fassung.
-- **Eigene Aufbereitung entfernt:** `pdftext.ts`, `spalten.ts`, `zellen.ts` und `unterschneidung.ts` sind gelöscht. `src/format/pdf.ts` ruft `textebeneBauen(elemente, { breite, paare })` auf, `spaltenOhneKopf` ist nicht gesetzt. Prüfung und Vorschau bekommen dieselben Angaben.
-- **Tests:** Der Vergleich mit dem Anonymisierer entfällt. Die Tests zu Tabellen und Fließtext laufen jetzt gegen das Paket.
-- **Lizenz:** pdf-textaufbereitung (MIT) steht im Lizenzbereich der Seite und in der README. Die Build-Prüfung verlangt den Eintrag.
-- **Rückmeldungen:** Für die Textaufbereitung gibt es TEXTAUFBEREITUNG-RUECKMELDUNG.md.
+- **Versionen:** Beide Pakete sind ausdrücklich mit Tag installiert, die Versionstests stehen auf den neuen Ständen.
+- **Mehrzeilige Zellen:** `zellenZusammenfassen` ist eingeschaltet. Prüfung und Vorschau rufen dieselbe Funktion auf.
+- **Nicht sicher gelesene Tabellen:**
+  - Jede Tabelle ist ein eigener Hinweis mit Fundstelle, Warnung und Grund in einfachen Worten. Er steht vor allen Funden und bleibt bei jedem Filter sichtbar.
+  - Eine rote Warnung steht zusätzlich in der Zusammenfassung. Gibt es keinen Fund, ersetzt sie den Satz „Die automatische Prüfung hat nichts gefunden“.
+  - In der Vorschau ist die ganze Tabelle rot schraffiert, Funde bleiben gelb. Ein Klick auf den Hinweis springt dorthin.
+  - Auch CSV- und Textexport nennen diese Tabellen zuerst.
+- **Stufen:** Ein unbestätigtes Passwort („Das Passwort ist Nordlicht“) ist unsicher. Die Begründung steht jetzt bei allen unsicheren Treffern sichtbar in der Liste, vorher nur in der Kurzinfo. Unbekannte künftige Stufen gelten als unsicher, eine fehlende Begründung wird ersetzt.
+- **Englisch:** Die Seite gibt es nur auf Deutsch. Die englische Fassung des Grundes liegt im Code bereit, wird aber nirgends angezeigt.
 
-## Vergleich vor und nach dem Umbau
+## Vergleich vorher und nachher
 
-Verglichen habe ich Text und Lage jedes Worts auf allen 132 lesbaren Seiten, einmal nur mit den Zeichenbreiten der Seite und einmal mit Ersatzbreiten für fehlende Zeichen. Die absichtlich beschädigte PDF wird weiterhin abgelehnt.
+Verglichen sind Text, Lage jedes Worts und Funde in beiden Kontexten: alle 132 lesbaren PDF-Seiten, alle übrigen Testdateien (auch die mit 5 MB) sowie die 73 Fälle aus der Rückmeldung und die 83 Sätze aus Auftrag 10. Bei PDFs umfasst der Vergleich der Funde den Seitentext; Formularfelder, Anmerkungen und Metadaten prüfen die Tests in der Oberfläche.
 
-| Datei | Abweichung | Ursache |
+| Was | Abweichung | Ursache |
 |---|---|---|
-| `abstand2rechts.pdf` (2 pt, Station und Zimmer rechtsbündig) | Text: Die Tabelle wird jetzt erkannt. Station, Zimmer und Fallnummer erscheinen mit richtiger Art und „sicher“, vorher fehlten sie. Lage: einzelne Zellen statt zusammengefasster Stücke. | Eine Lücke, die schmaler als ein Leerzeichen ist, verhindert das Trennen im Paket nicht mehr. |
+| Bisherige Test-PDFs | keine, auch nicht mit `zellenZusammenfassen` | Keine davon enthielt mehrzeilige Zellen. |
+| Übrige Testdateien und 73 Fälle | keine | |
+| `Das Passwort ist Nordlicht` | neu: Passwort, unsicher | neue Regel in v1.6.1 (Nr. 34) |
+| `Passwort vergessen?`, `Passwort erforderlich!` | falscher Fund weg | Satzzeichen am Ende zählen nicht mehr als Sonderzeichen |
+| `Name: N. N.`, `Beruf: derzeit ohne` | falscher Fund weg | gelten als Platzhalter |
+| `Kasse: 3 Kunden`, `Fax: 2 Blatt`, `Station 7 Haltestellen entfernt`, `Probe 20250 Milliliter` | falscher Fund weg | Zahl mit gezähltem Wort oder Einheit ist keine Nummer |
 
-Die anderen 131 Seiten sind zeichengleich, und jedes Wort hat dieselbe Lage.
+Weil die bisherigen PDFs keine mehrzeiligen Namen enthielten, habe ich Tabellen dafür ergänzt (Edge-Druck, 2, 6 und 12 pt Spaltenabstand). Ohne die Option ergeben sie „Yasemin“ und „Oberreit“ als zwei Funde, mit ihr „Yasemin Oberreit“ als einen sicheren Fund. Die Zeilennummern darunter verschieben sich um eins, weil die Tabellenzeile als eine Zeile zählt. Der Klick markiert genau zwei Rechtecke, je Seitenzeile eines.
 
-**Klick in der Oberfläche:** Bei 2, 4 und 6 pt markiert er nur die richtige Zelle. Geprüft ist das an Tabellen aus dem Testskript und erstmals auch an mit Edge gedruckten, links- und rechtsbündig. Bei den Edge-Tabellen prüft der Test gleiche Spaltenkanten und getrennte Nachbarzellen, weil die genaue Lage dort nicht vorgegeben ist.
+**wieLeerzeichen.pdf:** Der Hinweis erscheint, und „Ottokar Wiesengrund“ liegt in der markierten Fläche. Der Name selbst ist kein Fund. Station, Zimmer und die meisten Fallnummern fehlen ebenfalls.
 
-**Laufzeit:** Das Trennen enger Spalten dauert bei 5.000 Textstücken rund 0,5 s statt 3,5 s.
+## Wortlisten und Lizenzen
 
-## personendaten-erkennung v1.5.4
-
-- **Nr. 29:** „Einrichtung: Sonnenhang“ wird wieder gemeldet, als unsicher.
-- **Nr. 30 bis 32:** Alle Beispiele ergeben keinen Fund mehr. Ausnahme ist „Tisch“ in einer Spalte „Name“: unsicher statt sicher, so vom Paket gewollt.
-- **„Name: Brecht“:** wird als unsicher gemeldet, auch in einer Spalte „Nachname“.
-- **Testdateien:** Gegenüber v1.5.2 ändert sich in beiden Kontexten kein Fund. Nicht verglichen ist nur `sehr-gross.txt` (5 MB).
-
-Weil das Paket meine früheren Sätze kannte, habe ich 83 neue geprüft: 44 mit echten Angaben und 39 als Fallen gebaute.
-
-- **Echte Angaben:** Fünf Einrichtungen kommen neu dazu. In fünf Sätzen sind seltene Nachnamen jetzt unsicher statt sicher. Zwei mehrdeutige Sätze verlieren die Nummer: „Station 3 Tage vor Entlassung verlegt“ und „Zimmer 7 Meter Klaus“.
-- **Fallen:** Falsche Treffer gehen deutlich zurück. Acht Sätze ergeben noch falsche Treffer mit „sicher“, zum Beispiel „Passwort vergessen?“ und „Fax: 2 Blatt“ (neue Nr. 33). „Einrichtung: Schreibtisch“ und „Träger: Eichenholz“ werden neu als unsicher gemeldet.
-- **Übersehen:** „Das Passwort ist Nordlicht“ wird nicht gefunden (neue Nr. 34). Das war schon mit v1.5.2 so.
+Das Paket bringt zwei neue Listen mit Fachwörtern mit (Wikidata, CC0, und Wiktionary, CC BY-SA 4.0). Quelle und Lizenz erscheinen im Lizenzbereich, die Build-Prüfung kennt die Dateien. Beim Öffnen der Seite werden dadurch rund 490 KB mehr geladen (ungepackt), obwohl die Erkennung diese Listen laut Paket nicht benutzt. Die CSP ist unverändert.
 
 ## Grenzen
 
-1. **Enge Spalten, Sonderfälle:** Station, Zimmer und Fallnummer fehlen weiterhin ohne Hinweis, wenn der Abstand genau einem Leerzeichen entspricht (etwa 3 pt bei Schriftgröße 11) oder rechtsbündige Nummern in jeder vollen Zeile an der Nachbarzelle hängen.
-2. **Zwei Spalten:** Solche Tabellen werden nicht erkannt. Volle Zeilen stimmen trotzdem, einzelne Werte bleiben unsicher.
-3. **Tabelle über mehrere Seiten:** Ohne wiederholten Kopf wird der Teil auf der nächsten Seite nicht erkannt.
+1. **Warnung nur bei erkennbarem Tabellenkopf:** Das Paket braucht mindestens drei übliche Spaltennamen wie Name, Station oder Fallnummer und darunter zwei Zeilen mit Zahlen. Bei anderen eng gesetzten Tabellen können Angaben weiterhin ohne Warnung fehlen.
+2. **Tabelle über mehrere Seiten:** Ohne wiederholten Kopf wird der Teil auf der nächsten Seite weder erkannt noch gekennzeichnet.
+3. **Mehrzeilige Namen neben senkrecht mittigen Zellen:** Vor- und Nachname erscheinen einzeln und unsicher.
+4. **Zwei Spalten:** Solche Tabellen werden nicht erkannt. Volle Zeilen stimmen trotzdem, einzelne Werte bleiben unsicher.
 
 ## Prüfung
 
 | Gruppe | Ergebnis |
 |---|---|
-| Kern | 302 von 302 |
+| Kern | 332 von 332 |
 | Build, CSP, Kopf-Modul | 12 von 12 |
-| Seite in Edge | 86 von 86 |
+| Seite in Edge | 102 von 102 |
 | Schneller Wechsel zwischen PDFs | 8 von 8 |
-| Ansicht bei 375, 768 und 1280 px | 91 von 91 |
+| Ansicht bei 375, 768 und 1280 px | 100 von 100 |
 
 ## Offene Punkte
 
-1. Nr. 33 und 34 an personendaten-erkennung geben.
-2. TEXTAUFBEREITUNG-RUECKMELDUNG.md an pdf-textaufbereitung geben. Sie enthält keinen Fehler, nur drei Grenzen und einen Wunsch.
-3. `npm audit` zeigt zwei Einträge („high“) im Testwerkzeug `@vercel/routing-utils`. Ausgeliefert wird es nicht, die ausgelieferten Bibliotheken haben keine Einträge.
+1. TEXTAUFBEREITUNG-RUECKMELDUNG.md an pdf-textaufbereitung geben: Nr. 3 bleibt offen, Nr. 4 ist neu.
+2. In ERKENNUNG-RUECKMELDUNG.md ist nur noch Nr. 16 („Frau Holle“) offen, kaum vermeidbar. Mögliche Anregung an das Paket: die neuen Fachwortlisten nur laden, wenn ein Werkzeug sie braucht.
+3. `npm audit` zeigt unverändert zwei Einträge („high“) im Testwerkzeug `@vercel/routing-utils`. Ausgeliefert wird es nicht.
 4. Weiterhin nicht getestet: PDFs aus Word oder Excel, Firefox, Safari, Screenreader.

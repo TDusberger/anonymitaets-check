@@ -111,6 +111,7 @@ progress::-moz-progress-bar { background: var(--blau); }
 .dateiname { margin: 0 0 4px; font-size: 0.94rem; color: var(--neben); overflow-wrap: anywhere; }
 #summe { font-weight: 500; font-size: clamp(1.25rem, 1.1rem + 0.8vw, 1.7rem); max-width: 60rem; }
 .unsicher { width: fit-content; margin: 8px 0 0; padding: 2px 10px; border-radius: 6px; background: var(--unsicher); font-weight: 500; }
+.zweifel { max-width: 60rem; margin: 10px 0 0; padding: 10px 14px; border: 1px solid var(--rot); border-left-width: 4px; border-radius: 8px; background: var(--rot-hg); font-weight: 500; }
 .ergebnis[inert] { opacity: 0.6; }
 #summeZusatz { margin: 8px 0 0; max-width: 60rem; }
 .luecken { margin: 8px 0 0; max-width: 60rem; font-weight: 500; }
@@ -172,6 +173,11 @@ mark { background: var(--treffer); color: var(--text); border-radius: 3px; paddi
 .art--ungeprueft .angabe { margin: 0; }
 .art--ungeprueft .werttext { color: var(--text); }
 
+.art--zweifel h3 { color: var(--rot); }
+.art--zweifel .werte { border: 1px solid var(--rot); border-left-width: 4px; background: var(--rot-hg); }
+.art--zweifel .sprung:hover { background: var(--weiss); }
+.art--zweifel .zusatz { color: var(--text-2); }
+
 /* Läuft am unteren Fensterrand mit, solange die Liste zu sehen ist, und bleibt an ihrem Ende stehen */
 .mitlaufend { position: sticky; bottom: 0; z-index: 5; margin: 16px 0 0; padding: 8px 14px; border-top: 1px solid var(--flaeche-2); background: var(--grund); font-size: 0.86rem; line-height: 1.4; color: var(--text-2); }
 .listenbereich :is(button, input) { scroll-margin-bottom: 56px; }
@@ -201,6 +207,9 @@ mark { background: var(--treffer); color: var(--text); border-radius: 3px; paddi
 .pdfmarke.aktiv { background: rgb(31 58 95 / 0.18); border: 2px solid var(--blau); outline: 3px solid rgb(255 196 0 / 0.75); }
 .bildmarke { position: absolute; border: 2px dashed var(--feldrand); }
 .bildmarke.aktiv { border: 3px solid var(--blau); outline: 3px solid rgb(255 196 0 / 0.75); }
+/* Zweifelhafte Tabelle: rote, schraffierte Fläche, Rahmen außen herum, damit er keine Schrift verdeckt; Treffer sind gelb */
+.zweifelmarke { position: absolute; outline: 2px dashed var(--rot); outline-offset: 2px; background: repeating-linear-gradient(135deg, rgb(180 35 24 / 0.16) 0 6px, rgb(180 35 24 / 0.05) 6px 12px); }
+.zweifelmarke.aktiv { outline: 4px solid var(--rot); }
 .block--luecke { margin: 6px 0; padding: 8px 12px; border: 2px dashed var(--feldrand); border-radius: 8px; color: var(--text-2); }
 .block--luecke.aktiv { border: 2px solid var(--blau); background: var(--flaeche); }
 .leer { padding: 20px; color: var(--neben); }

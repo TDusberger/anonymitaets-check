@@ -2,21 +2,29 @@
 
 Aufgefallen im Anonymitäts-Check. Alle Beispiele sind erfunden. `⇥` steht für einen Tabulator, `⏎` für einen Zeilenumbruch.
 
-**Stand v1.5.4 (31.12.2026):** Nr. 1 bis 32 sind bis auf Nr. 16 erledigt. Neu sind Nr. 33 und 34, beide älter als v1.5.4.
+**Stand v1.6.1 (01.01.2027):** Nr. 1 bis 34 sind bis auf Nr. 16 erledigt.
 
 ## Offen
 
 Alle Beispiele liefen durch das Werkzeug, als .txt und .docx, in beiden Kontexten. Das Ergebnis war jeweils gleich, abgesehen von PATIENT und PERSON.
 
-| Nr. | Text | Erwartet | Tatsächlich mit v1.5.4 |
+| Nr. | Text | Erwartet | Tatsächlich mit v1.6.1 |
 |---|---|---|---|
-| 33 | `Passwort erforderlich!`, `Passwort vergessen?`, `Beruf: derzeit ohne`, `Name: N. N.`, `Fax: 2 Blatt`, `Kasse: 3 Kunden`, `Station 7 Haltestellen entfernt`, `Probe 20250 Milliliter` | nichts, zumindest nicht sicher | PASSWORT „erforderlich!“ und „vergessen?“, BERUF „derzeit ohne“, PATIENT/PERSON „N. N“, TELEFON „2 Blatt“, KRANKENKASSE „3 Kunden“, STATION „7“, AUFTRAGSNUMMER „20250“, alle **sicher**; bei „Milliliter“ zusätzlich ORT, wahrscheinlich |
-| 34 | `Das Passwort ist Nordlicht`, `Das Passwort lautet Nordlicht` | PASSWORT „Nordlicht“, wenigstens unsicher | nichts. „Passwort: Sonnenblume“ und „Passwort lautet Katze77“ werden gefunden. |
 | 16 | `Frau Holle ist ein Märchen.` | kaum vermeidbar, nur zur Kenntnis | PATIENT „Holle“, im allgemeinen Kontext PERSON, wahrscheinlich |
 
-**Vorschläge:**
-- **Nr. 33:** Satzzeichen am Wortende („!“, „?“) nicht als Sonderzeichen eines Passworts zählen. „N. N.“ und „derzeit ohne“ als Platzhalter, „Blatt“, „Kunden“, „Haltestellen“ und „Milliliter“ als Einheiten aufnehmen.
-- **Nr. 34:** nach „Passwort ist/lautet“ ein großgeschriebenes Wort als unsicher melden.
+## Erledigt mit v1.6.1
+
+Im Werkzeug geprüft, in beiden Kontexten, und feste Tests, auch mit der Sicherheit.
+
+| Nr. | Text | Fehler mit v1.5.4 | Ergebnis mit v1.6.1 |
+|---|---|---|---|
+| 33 | `Passwort erforderlich!`, `Passwort vergessen?`, `Beruf: derzeit ohne`, `Name: N. N.`, `Fax: 2 Blatt`, `Kasse: 3 Kunden`, `Station 7 Haltestellen entfernt`, `Probe 20250 Milliliter` | gemeldet, sicher | nichts |
+| 34 | `Das Passwort ist Nordlicht`, `Das Passwort lautet Nordlicht` | nichts | PASSWORT „Nordlicht“, unsicher |
+
+**Die 83 Sätze aus der Prüfung von v1.5.4 noch einmal, gegen v1.5.4 verglichen:**
+- **44 Sätze mit echten Angaben:** Neu gefunden wird „Nordlicht“ (Nr. 34). Kein Fund geht verloren, keine Stufe ändert sich. Die mehrdeutigen Sätze „Station 3 Tage vor Entlassung verlegt“ und „Zimmer 7 Meter Klaus“ bleiben ohne Nummer.
+- **39 Sätze, gebaut als Fallen:** In allen acht Sätzen aus Nr. 33 ist der falsche Fund weg, neue falsche Funde gibt es nicht. Kein Satz ergibt mehr einen falschen Fund mit „sicher“. Übrig sind drei unsichere: „Einrichtung: Schreibtisch“, „Träger: Eichenholz“ und „Schraube“ in einer Spalte „Name“.
+- **Testdateien des Werkzeugs:** kein Unterschied, auch nicht bei der 5-MB-Datei.
 
 ## Erledigt mit v1.5.4
 

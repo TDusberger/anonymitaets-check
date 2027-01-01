@@ -132,6 +132,8 @@ const winansi = (s) => Buffer.from(s.replace(/–/g, "\x96"), "latin1");
 const KOPF19 = ["Name", "Station", "Zimmer", "Fallnummer", "Telefon"], VOLL19 = [["Klara Birkenfeld", "3", "12", "4711882", "030 23125123"], ["Konrad Ulmenhof", "4", "11", "4711883", "030 23125124"]];
 const LEER19 = [["", "", "", "4711999", ""], ["", "4C", "", "", ""], ["Ottokar Wiesengrund", "", "17", "4711777", ""], ["", "", "", "", "030 23125999"], ["Henrike Seefeld", "", "", "4711555", ""]];
 const ZWEI = [["Name", "Fallnummer"], ["Klara Birkenfeld", "4711882"], ["", "4711999"], ["Konrad Ulmenhof", "4711883"]];
+const OHNE_FUND = [["Name", "Station", "Zimmer", "Fallnummer"], ["Ottokar Wiesengrund", "", "17", "4711777"], ["Ottokar Wiesengrund", "", "18", "4711778"]];
+export const MEHRZEILIG = [["Name", "Station", "Zimmer", "Fallnummer"], ["Klara Birkenfeld", "3", "12", "4711882"], ["Yasemin<br>Oberreit", "4", "17", "4711105"], ["Konrad Ulmenhof", "5", "11", "4711883"]];
 /** Linker Rand jeder Spalte in tjPdf (Courier 11 pt: jedes Zeichen 6,6 pt breit) */
 export const tjSpalten = (zeilen, abstand) => zeilen[0].map((_, s) => zeilen[0].slice(0, s).reduce((x, _k, i) => x + Math.max(...zeilen.map((z) => z[i].length)) * 6.6 + abstand, 57));
 export const TJ_ZEILEN = [KOPF19, VOLL19[0], ...LEER19, VOLL19[1]];
@@ -174,9 +176,14 @@ export function tabellenseiten() {
     zweiSpaltenEng: tab(ZWEI, "a2"), zweiSpaltenRechts: tab(ZWEI, "a2 rechts"),
     // Grenzen: Lücke so breit wie ein Leerzeichen; rechtsbündige Zahlen, die in jeder vollen Zeile an die nächste Zelle stoßen
     wieLeerzeichen: tab(alle, "a3"), telefonRechts: tab(alle, "a4 rechts"),
+    // Zwei solche Tabellen auf zwei Seiten, ohne Telefon: Die Erkennung findet darin nichts
+    nurZweifel: `<p>Der Verlauf ist stabil.</p>${tab(OHNE_FUND, "a3")}<p style="break-before:page">Der Plan wird fortgeschrieben.</p>${tab(OHNE_FUND, "a3")}`,
+    // Name über zwei bzw. drei Zeilen einer Zelle: Edge schreibt die Zelle ganz, dann die nächste
+    ...Object.fromEntries([2, 6, 12].map((a) => [`mehrzeilig${a}`, tab(MEHRZEILIG, `a${a} oben`)])),
+    mehrzeiligMittig: tab(MEHRZEILIG, "a6"), // Grenze: Die Nummern stehen auf halber Höhe zwischen Vor- und Nachname
   };
 }
-const SEITENSTIL = `<style>body { font: 11pt Arial } td { padding: 1px 10pt 1px 0 } .eng td { padding-right: 6pt } table[class^=a] { border-collapse: collapse; font: inherit } ${[2, 3, 4, 6, 12].map((a) => `.a${a} td { padding: 1px ${a}pt 1px 0 }`).join(" ")} .zahlen td:nth-child(n+2):nth-child(-n+3) { text-align: right } .rechts td:nth-child(n+2) { text-align: right } .gedreht { position: absolute; top: 700px; left: 60px; transform-origin: top left; transform: rotate(-90deg) }</style>`;
+const SEITENSTIL = `<style>body { font: 11pt Arial } td { padding: 1px 10pt 1px 0 } .eng td { padding-right: 6pt } table[class^=a] { border-collapse: collapse; font: inherit } ${[2, 3, 4, 6, 12].map((a) => `.a${a} td { padding: 1px ${a}pt 1px 0 }`).join(" ")} .zahlen td:nth-child(n+2):nth-child(-n+3) { text-align: right } .rechts td:nth-child(n+2) { text-align: right } .oben td { vertical-align: top } .gedreht { position: absolute; top: 700px; left: 60px; transform-origin: top left; transform: rotate(-90deg) }</style>`;
 
 export function pdfBauen({ seiten, info, xmp, falsch, anhang }) {
   const obj = [];

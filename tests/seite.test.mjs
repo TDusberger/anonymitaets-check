@@ -161,6 +161,54 @@ export async function ausfuehren() {
       g.pruefe(`Edge-Druck, ${a} pt${art && ", rechtsbündig"}: Klick markiert nur die Zelle`, gleich(["12", "17", "11"].map((w) => kante(m[w]))) && gleich(["4711882", "4711777", "4711883"].map((w) => m[w][0]))
         && [["12", "4711882"], ["17", "4711777"], ["11", "4711883"]].every(([l, r]) => m[l][0] + m[l][2] <= m[r][0] + 2 && m[l][2] < 20 && m[r][2] > 35 && m[r][2] < 55 && Math.abs(m[l][1] - m[r][1]) <= 1), JSON.stringify(m));
     }
+    for (const a of [2, 6, 12]) {
+      await laden(`tabellen/mehrzeilig${a}.pdf`);
+      await wert("Yasemin Oberreit").locator(".sprung").click();
+      await p.waitForSelector(".pdfmarke.aktiv");
+      const m = await p.evaluate(() => { const r = (e) => { const x = e.getBoundingClientRect(); return { l: x.left, r: x.right, o: x.top, u: x.bottom }; }; return { zellen: [...document.querySelectorAll(".pdfmarke.aktiv")].map(r), alle: [...document.querySelectorAll(".pdfmarke:not(.aktiv)")].map(r) }; });
+      const [o, u] = m.zellen;
+      g.pruefe(`mehrzeiliger Name, ${a} pt: je Seitenzeile ein Rechteck, nur in der Namenszelle`, m.zellen.length === 2 && Math.abs(o.l - u.l) < 2 && o.o < u.o && m.alle.length === 11
+        && m.zellen.every((z) => m.alle.every((x) => x.l >= z.r - 2 || x.r <= z.l + 2 || x.o >= z.u - 6 || x.u <= z.o + 6)), JSON.stringify(m.zellen));
+    }
+
+    g.abschnitt("Zweifelhafte Tabellen");
+    const WARNUNG = "Diese Tabelle konnte nicht sicher gelesen werden. Angaben darin können fehlen, auch ganze Namen. Bitte selbst prüfen.";
+    await laden("tabellen/wieLeerzeichen.pdf");
+    const erste = p.locator("#liste > section").first();
+    g.pruefe("Hinweis steht ganz oben, vor allen Funden", await erste.getAttribute("class") === "art art--zweifel" && (await erste.innerText()).includes(WARNUNG) && (await erste.innerText()).includes("Seite 1, Zeile 1 bis 8") && await p.locator("#liste > section").count() > 1, await erste.innerText());
+    g.pruefe("Grund in einfachen Worten", /Spalten stehen so dicht nebeneinander/.test(await erste.innerText()) && !/Spaltenbezeichnungen/.test(await p.innerText("main")));
+    g.pruefe("Zusammenfassung warnt", (await text("#summeZweifel")).startsWith("1 Tabelle konnte nicht sicher gelesen werden.") && await p.isVisible("#summeZweifel"));
+    g.pruefe("„Ottokar Wiesengrund“ ist kein Fund (deshalb der Hinweis)", await wert("Wiesengrund").count() === 0);
+    await p.click('#filter .chip:has-text("Telefon")');
+    g.pruefe("Hinweis bleibt bei jedem Filter", await p.locator(".art--zweifel").count() === 1 && await p.locator(".art").count() === 2);
+    await p.click('#filterStufe .chip:has-text("unsicher")');
+    g.pruefe("auch wenn kein Fund zu den Filtern passt", await p.locator(".art--zweifel").count() === 1);
+    await p.locator(".art--zweifel .sprung").click();
+    await p.waitForSelector(".zweifelmarke.aktiv");
+    // Die Lage des Namens kommt unabhängig vom Paket aus den Bildpunkten: dunkle Zeilen in der Namensspalte
+    const flaeche = await p.evaluate(() => {
+      const c = document.querySelector(".blatt canvas"), b = c.getBoundingClientRect(), m = document.querySelector(".zweifelmarke.aktiv").getBoundingClientRect(), f = c.width / b.width;
+      const bild = c.getContext("2d").getImageData(0, 0, c.width, c.height).data, dunkel = [];
+      for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (bild[(y * c.width + x) * 4] < 140) dunkel.push([b.left + x / f, b.top + y / f]);
+      return { anzahl: dunkel.length, aussen: dunkel.filter(([x, y]) => x < m.left - 2 || x > m.right + 2 || y < m.top - 2 || y > m.bottom + 2).length, anteil: (m.width * m.height) / (b.width * b.height), farbe: getComputedStyle(document.querySelector(".zweifelmarke")).outlineColor, treffer: getComputedStyle(document.querySelector(".pdfmarke")).borderBottomColor };
+    });
+    g.pruefe("Fläche umschließt die ganze Tabelle samt „Ottokar Wiesengrund“, eigene Farbe", await p.locator(".zweifelmarke").count() === 1 && flaeche.anzahl > 500 && flaeche.aussen === 0 && flaeche.anteil < 0.3 && flaeche.farbe !== flaeche.treffer, JSON.stringify(flaeche));
+    g.pruefe("Fläche im Blick", await imBlick(".zweifelmarke.aktiv"));
+    await p.click(".schalter");
+    await p.waitForFunction(() => /^Neu geprüft/.test(document.getElementById("kontextStand").textContent) && !document.getElementById("ergebnis").inert);
+    g.pruefe("Hinweis bleibt nach dem Umschalten", await p.locator(".art--zweifel li").count() === 1);
+    await p.click(".schalter");
+    await laden("tabellen/nurZweifel.pdf");
+    g.pruefe("im Text kein Fund, nur Metadaten: Warnung oben, nie „nichts gefunden“", (await text("#summeZweifel")).startsWith("2 Tabellen konnten nicht sicher gelesen werden.") && await p.isVisible("#listenbereich") && !/nichts gefunden|keine? hinweis/i.test(await p.innerText("#ergebnis")) && await p.locator("#liste > section").count() === 2 && await p.locator("#liste > section").first().getAttribute("class") === "art art--zweifel", await p.innerText("#liste"));
+    await p.locator(".art--zweifel .sprung").nth(1).click();
+    await p.waitForSelector(".zweifelmarke.aktiv");
+    g.pruefe("Klick auf den zweiten Hinweis springt auf Seite 2", (await text("#blattStand")).includes("Seite 2 ") && await imBlick(".zweifelmarke.aktiv"), await text("#blattStand"));
+    await laden("tabelle.pdf");
+    g.pruefe("andere Dateien ohne Warnung", await p.locator(".art--zweifel").count() === 0 && await p.isHidden("#summeZweifel"));
+    await laden("", datei("pw.txt", "Das Passwort ist Nordlicht"));
+    g.pruefe("unbestätigtes Passwort: unsicher, Begründung sichtbar", await p.locator(".stufe--unsicher").count() === 1 && await text(".wert .zusatz") === "Ein Wort nach „Passwort ist“ – vielleicht ein Passwort");
+
+    g.abschnitt("PDF: Bildseiten, Formular, Bilder");
     await laden("brief.pdf");
     const hinweise = await text("#hinweise");
     g.pruefe("Bildseite gemeldet, nur sie", hinweise.includes("Seite 2 enthält offenbar nur ein Bild – Bildinhalte werden in dieser Version nicht geprüft.") && !/Seite [13] enthält/.test(hinweise), hinweise);

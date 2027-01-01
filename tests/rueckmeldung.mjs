@@ -1,4 +1,4 @@
-// Fälle aus ERKENNUNG-RUECKMELDUNG.md (Nr. 18 und 19 stehen in kern.test.mjs) und Korrekturen am Paket (Nr. „v1.4.2“), Ergebnis mit personendaten-erkennung ab 1.5.4 (Kontext Medizin). Alle Angaben sind erfunden.
+// Fälle aus ERKENNUNG-RUECKMELDUNG.md (Nr. 18 und 19 stehen in kern.test.mjs) und Korrekturen am Paket (Nr. „v1.4.2“), Ergebnis mit personendaten-erkennung ab 1.6.1 (Kontext Medizin). Alle Angaben sind erfunden.
 // Aufbau: [Nr., Text, erwartete Treffer als „TYP Wert“ oder „TYP Wert Sicherheit“ in der Reihenfolge des Textes]
 export const FAELLE = [
   [1, "Name\tPersonalnummer\tFallnummer\nKlara Birkenfeld\t77123\t4711882", ["PATIENT Klara Birkenfeld", "PERSONALNUMMER 77123", "FALLNUMMER 4711882"]],
@@ -72,6 +72,16 @@ export const FAELLE = [
   [32, "Konto 12000 Euro überzogen", []],
   [32, "Probe 20250 Gramm", []],
   [32, "Einsendung 20251231 bis Jahresende", []],
+  [33, "Passwort erforderlich!", []],
+  [33, "Passwort vergessen?", []],
+  [33, "Beruf: derzeit ohne", []],
+  [33, "Name: N. N.", []],
+  [33, "Fax: 2 Blatt", []],
+  [33, "Kasse: 3 Kunden", []],
+  [33, "Station 7 Haltestellen entfernt", []],
+  [33, "Probe 20250 Milliliter", []],
+  [34, "Das Passwort ist Nordlicht", ["PASSWORT Nordlicht unsicher"]],
+  [34, "Das Passwort lautet Nordlicht", ["PASSWORT Nordlicht unsicher"]],
   ["v1.5.4", "Name: Brecht", ["PATIENT Brecht unsicher"]],
   ["v1.5.4", "Nachname\tVorname\nBrecht\tAnna", ["PATIENT Brecht unsicher", "PATIENT Anna sicher"]],
 ];

@@ -162,6 +162,8 @@ function ergebnis(neu = false): void {
   const z = zusammenfassung(p);
   dateinameZeigen();
   hole("summe").textContent = z.titel;
+  hole("summeZweifel").textContent = z.zweifel;
+  hole("summeZweifel").hidden = !z.zweifel;
   hole("summeUnsicher").textContent = z.unsicher;
   hole("summeUnsicher").hidden = !z.unsicher;
   hole("summeZusatz").textContent = z.zusatz;
@@ -170,7 +172,7 @@ function ergebnis(neu = false): void {
   hole("summeLuecken").hidden = !z.luecken;
   hole("hinweise").replaceChildren(...p.hinweise.map((h) => el("li", {}, h)));
   hole("hinweise").hidden = !p.hinweise.length;
-  hole("listenbereich").hidden = !p.treffer.length && !p.ungeprueft.length;
+  hole("listenbereich").hidden = !p.treffer.length && !p.ungeprueft.length && !p.zweifelhaft.length;
   filterZeigen();
   listeNeu();
   standZeigen();
@@ -227,7 +229,7 @@ function filterZeigen(): void {
 
 function listeNeu(): void {
   const p = sitzung!.pruefung!;
-  haekchenNachfuehren = listeZeigen(hole("liste"), p.treffer, p.ungeprueft, filter, {
+  haekchenNachfuehren = listeZeigen(hole("liste"), p.treffer, p.ungeprueft, p.zweifelhaft, filter, {
     kontext: p.kontext, bloecke: p.bloecke, abgehakt,
     zeigen: (t) => {
       const imNamen = "art" in t && p.bloecke[t.block]?.bereich === "dateiname";

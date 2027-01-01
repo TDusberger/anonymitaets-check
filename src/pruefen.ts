@@ -11,7 +11,7 @@ import type { Block, Inhalt, Kontext, MetaErgebnis, Pruefung } from "./modell.ts
 
 export const BILD_HINWEIS = "Bei Bildern werden nur die Metadaten geprüft. Was auf dem Bild zu sehen ist (Gesichter, Namensschilder, Text), wird nicht geprüft.";
 
-const bild = (format: string, m: MetaErgebnis): Inhalt => ({ format, bloecke: [], meta: m.angaben, hinweise: [BILD_HINWEIS, ...m.hinweise], ungeprueft: [] });
+const bild = (format: string, m: MetaErgebnis): Inhalt => ({ format, bloecke: [], meta: m.angaben, hinweise: [BILD_HINWEIS, ...m.hinweise], ungeprueft: [], zweifelhaft: [] });
 
 export function lesen(format: Exclude<Format, "pdf">, name: string, b: Uint8Array): Inhalt {
   switch (format) {

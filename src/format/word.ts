@@ -261,5 +261,5 @@ export function wordLesen(b: Uint8Array): Inhalt {
   if (bloecke.some((x) => x.ausgeblendet)) hinweise.push("Das Dokument enthält ausgeblendeten Text. Er ist in Word nicht zu sehen, steht aber in der Datei.");
   const bilder = zahl(/^word\/media\//), dateien = zahl(/^word\/embeddings\//);
   if (bilder || dateien) ungeprueft.push({ ort: "Ohne feste Stelle", anzahl: { ...(bilder && { bild: bilder }), ...(dateien && { datei: dateien }) } });
-  return { format: "Word-Dokument", bloecke, meta: wordAngaben(p, haupt), hinweise, ungeprueft };
+  return { format: "Word-Dokument", bloecke, meta: wordAngaben(p, haupt), hinweise, ungeprueft, zweifelhaft: [] };
 }

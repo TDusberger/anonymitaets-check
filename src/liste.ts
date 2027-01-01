@@ -1,8 +1,8 @@
 // Trefferliste: nach Art gruppiert, gleiche Werte zusammengefasst, einzeln abhakbar.
 import type { Sicherheit } from "personendaten-erkennung";
 import { el } from "./dom.ts";
-import type { Art, Block, Kontext, Luecke, Treffer } from "./modell.ts";
-import { arten, inhaltUngeprueft, KEIN_BEZUG, lueckenZahl, reihenfolge, STUFEN, stufenRang, UNGEPRUEFT } from "./texte.ts";
+import type { Art, Block, Kontext, Luecke, Treffer, Zweifel } from "./modell.ts";
+import { arten, grundText, inhaltUngeprueft, KEIN_BEZUG, lueckenZahl, reihenfolge, STUFEN, stufenRang, UNGEPRUEFT, ZWEIFEL, ZWEIFEL_WARNUNG } from "./texte.ts";
 
 /** So viele Werte je Art bzw. Stellen je Wert zeigt die Liste auf einmal; der Rest folgt auf Knopfdruck. */
 const PORTION = 50;
@@ -19,7 +19,7 @@ export interface Umgebung {
   bloecke: Block[];
   abgehakt: Set<Treffer>;
   /** Springt in der Vorschau zur Stelle. */
-  zeigen: (t: Treffer | Luecke) => void;
+  zeigen: (t: Treffer | Luecke | Zweifel) => void;
   /** Nach dem Abhaken. */
   geaendert: () => void;
 }
@@ -60,6 +60,9 @@ function ausschnitt(b: Block, t: Treffer): HTMLElement {
 const stufe = (s?: Sicherheit) => (s ? el("span", { class: `stufe stufe--${s}`, title: `${s}: ${STUFEN[s]}` }, el("span", { class: "unsichtbar" }, "Sicherheit: "), s) : null);
 const wertzeile = (s: Sicherheit | undefined, ...inhalt: (Node | string)[]) => el("span", { class: "wertzeile" }, el("span", { class: "werttext" }, ...inhalt), stufe(s));
 
+/** Bei Unsicherem steht die Begründung sichtbar da, sonst nur in der Kurzinfo. */
+const grund = (t: Treffer) => (t.sicherheit === "unsicher" ? el("span", { class: "zusatz" }, t.begruendung) : null);
+
 const marken = (t: Treffer) => [
   t.geloescht ? el("span", { class: "marke marke--geloescht" }, "gelöschter Text") : null,
   t.ausgeblendet ? el("span", { class: "marke marke--geloescht" }, "ausgeblendeter Text") : null,
@@ -98,7 +101,7 @@ function portionsweise<T>(ziel: HTMLElement, alle: T[], bauen: (x: T) => HTMLEle
 function stelleBauen(u: Umgebung, t: Treffer, staende: (() => void)[]): HTMLElement {
   const h = haken(u, [t], `${KEIN_BEZUG}: ${t.text}, ${t.ort}`);
   const li = el("li", { class: "stelle" },
-    el("button", { type: "button", class: "sprung", onclick: () => u.zeigen(t), title: t.begruendung }, el("span", { class: "ort" }, t.ort, " ", stufe(t.sicherheit), ...marken(t)), ausschnitt(u.bloecke[t.block], t)), h.feld);
+    el("button", { type: "button", class: "sprung", onclick: () => u.zeigen(t), title: t.begruendung }, el("span", { class: "ort" }, t.ort, " ", stufe(t.sicherheit), ...marken(t)), ausschnitt(u.bloecke[t.block], t), grund(t)), h.feld);
   staende.push(() => { h.stand(); li.classList.toggle("erledigt", u.abgehakt.has(t)); });
   return li;
 }
@@ -117,7 +120,7 @@ function wertBauen(u: Umgebung, stellen: Treffer[], staende: (() => void)[]): HT
     const h = haken(u, stellen, `${KEIN_BEZUG}: ${t.text}, ${t.ort}`);
     staende.push(h.stand);
     li.append(el("button", { type: "button", class: "sprung", onclick: () => u.zeigen(t), title: t.begruendung },
-      wertzeile(t.sicherheit, t.text), el("span", { class: "ort" }, t.ort, ...marken(t)), ausschnitt(u.bloecke[t.block], t)), h.feld);
+      wertzeile(t.sicherheit, t.text), el("span", { class: "ort" }, t.ort, ...marken(t)), ausschnitt(u.bloecke[t.block], t), grund(t)), h.feld);
     return li;
   }
   const h = haken(u, stellen, `${KEIN_BEZUG}: ${t.text}, alle ${stellen.length} Stellen`);
@@ -150,8 +153,17 @@ function lueckenBauen(u: Umgebung, luecken: Luecke[]): HTMLElement {
     el("p", { class: "arthinweis" }, "Auch hier können Namen, Gesichter oder Unterschriften stehen. Bitte selbst ansehen."), ul);
 }
 
+/** Zweifelhafte Tabellen: immer ganz oben und von den Filtern unabhängig, denn dort können Hinweise jeder Art fehlen. */
+function zweifelBauen(u: Umgebung, zweifelhaft: Zweifel[]): HTMLElement {
+  const ul = el("ul", { class: "werte" });
+  portionsweise(ul, zweifelhaft, (z) => el("li", {}, el("button", { type: "button", class: "sprung sprung--zeile", onclick: () => u.zeigen(z) },
+    el("span", { class: "werttext" }, z.ort), el("span", {}, ZWEIFEL_WARNUNG), el("span", { class: "zusatz" }, grundText(z.grund)))), "Tabellen");
+  return el("section", { class: "art art--zweifel", "aria-labelledby": "art-ZWEIFEL" },
+    el("h3", { id: "art-ZWEIFEL" }, ZWEIFEL, " ", el("span", { class: "anzahl" }, String(zweifelhaft.length))), ul);
+}
+
 /** Baut die Liste neu auf. Rückgabe: Funktion, die Häkchen und Durchstreichungen nachführt. */
-export function listeZeigen(ziel: HTMLElement, treffer: Treffer[], luecken: Luecke[], filter: Filter, u: Umgebung): () => void {
+export function listeZeigen(ziel: HTMLElement, treffer: Treffer[], luecken: Luecke[], zweifelhaft: Zweifel[], filter: Filter, u: Umgebung): () => void {
   const staende: (() => void)[] = [];
   const { arten: nurArten, stufen } = filter, namen = arten(u.kontext);
   const passend = stufen.size ? treffer.filter((t) => t.sicherheit && stufen.has(t.sicherheit)) : treffer;
@@ -171,7 +183,8 @@ export function listeZeigen(ziel: HTMLElement, treffer: Treffer[], luecken: Luec
       ul);
   });
   if (luecken.length && !stufen.size && (!nurArten.size || nurArten.has("UNGEPRUEFT"))) gruppen.push(lueckenBauen(u, luecken));
-  if (!gruppen.length) gruppen.push(el("p", { class: "leer" }, "Kein Hinweis passt zu beiden Filtern."));
+  if (!gruppen.length && (treffer.length || luecken.length)) gruppen.push(el("p", { class: "leer" }, "Kein Hinweis passt zu beiden Filtern."));
+  if (zweifelhaft.length) gruppen.unshift(zweifelBauen(u, zweifelhaft));
   ziel.replaceChildren(...gruppen);
   return () => { for (const s of staende) s(); };
 }

@@ -10,8 +10,8 @@ Alles läuft im Browser: kein Upload, kein Server-Code, kein Tracking, keine ges
 
 1. Datei auswählen oder in das Feld ziehen, bis 100 MB.
 2. Bei Arztbriefen, Befunden und ähnlichen Texten **Medizinische Unterlagen** einschalten, vor oder nach der Wahl der Datei. Personen gelten dann als Patienten, und mehr Stationen werden erkannt.
-3. Oben steht, wie viele Hinweise in wie vielen Arten gefunden wurden und wie viele davon unsicher sind. Darunter steht, was nicht geprüft werden konnte, zum Beispiel Bilder.
-4. Die Liste ist nach Art gegliedert und lässt sich nach Art und Sicherheit filtern. Jeder Treffer im Text ist als sicher, wahrscheinlich oder unsicher gekennzeichnet; auch Unsicheres kann zutreffen. Gleiche Werte sind zusammengefasst („3×“) und aufklappbar. Ein Klick auf einen Treffer zeigt die Stelle in der Vorschau.
+3. Oben steht, wie viele Hinweise in wie vielen Arten gefunden wurden und wie viele davon unsicher sind. Darunter steht, was nicht geprüft werden konnte, zum Beispiel Bilder. Ein roter Hinweis erscheint, wenn eine Tabelle in einer PDF nicht sicher gelesen werden konnte: Dort können Angaben fehlen, auch ganze Namen. Er steht auch ganz oben in der Liste, ein Klick zeigt die Tabelle in der Vorschau.
+4. Die Liste ist nach Art gegliedert und lässt sich nach Art und Sicherheit filtern. Jeder Treffer im Text ist als sicher, wahrscheinlich oder unsicher gekennzeichnet; auch Unsicheres kann zutreffen, die Begründung steht dort dabei. Gleiche Werte sind zusammengefasst („3×“) und aufklappbar. Ein Klick auf einen Treffer zeigt die Stelle in der Vorschau.
 5. Mit **kein Personenbezug** haken Sie Treffer ab. Das gilt nur, solange die Datei geöffnet ist.
 6. Die Liste lässt sich als CSV oder Text speichern. **Sie enthält selbst personenbezogene Daten.**
 
