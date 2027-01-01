@@ -116,9 +116,9 @@ export async function pdfLesen(doc: PDFDocumentProxy, melden: (nr: number, von: 
     const { elemente } = await textelemente(seite), befehle = await seite.getOperatorList();
     const { text, zweifelhafteTabellen } = seitentextBauen(elemente, glyphenVon(befehle));
     if (text.trim()) bloecke.push({ bereich: "text", ort: `Seite ${nr}`, gruppe: `seite${nr}`, text, seite: nr, zeilenZaehlen: true });
-    for (const { start, ende, grund } of zweifelhafteTabellen) {
+    for (const { start, ende, art } of zweifelhafteTabellen) {
       const zeile = (bis: number) => text.slice(0, bis).split("\n").length;
-      zweifelhaft.push({ ort: `Seite ${nr}, Zeile ${zeile(start)} bis ${zeile(ende)}`, seite: nr, spanne: [start, ende], grund });
+      zweifelhaft.push({ ort: `Seite ${nr}, Zeile ${zeile(start)} bis ${zeile(ende)}`, seite: nr, spanne: [start, ende], grund: art });
     }
     if (KAPUTT.test(text)) hinweise.push(unlesbar(nr));
     const bilder = bilderFinden(befehle, pdfjs.OPS);

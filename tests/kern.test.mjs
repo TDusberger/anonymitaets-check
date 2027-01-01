@@ -142,21 +142,24 @@ export async function ausfuehren() {
     g.pruefe(`mehrzeilig${a}: ein Rechteck je Seitenzeile`, r.length === 2 && r[0].y1 > r[1].y1 && r.every((x) => x.x2 - x.x1 < 60), JSON.stringify(r));
   }
   {
-    // Grenze: Nummern auf halber Höhe daneben. Beide Namensteile werden trotzdem gemeldet
-    const [e] = await elementeVon(bytes("tabellen/mehrzeiligMittig.pdf")), p = await pruefen(alsInhalt(bauen(e).text), "x.pdf");
-    g.pruefe("mehrzeiligMittig: Vor- und Nachname einzeln, unsicher", ["Yasemin", "Oberreit"].every((x) => p.treffer.some((t) => t.text === x && t.sicherheit === "unsicher")));
+    // Nummern auf halber Höhe daneben
+    const [e] = await elementeVon(bytes("tabellen/mehrzeiligMittig.pdf")), s = bauen(e), p = await pruefen(alsInhalt(s.text), "x.pdf");
+    g.pruefe("mehrzeiligMittig: Name zusammengefasst, ein sicherer Fund", zeigen(s.text) === MEHRZEILIG.map((z) => z.join("⇥")).join("⏎").replace("<br>", " ") && p.treffer.some((t) => t.text === "Yasemin Oberreit" && t.sicherheit === "sicher") && !p.treffer.some((t) => t.text === "Yasemin"), zeigen(s.text));
   }
 
   g.abschnitt("Zweifelhafte Tabellen");
-  const mitZweifel = ["wieLeerzeichen", "telefonRechts", "nurZweifel"], gemeldet = [], gruende = new Set();
+  const mitZweifel = ["wieLeerzeichen", "telefonRechts", "nurZweifel", "ohneKopf", "fortsetzung"], gemeldet = [], gruende = new Set();
   for (const f of readdirSync(join(FIX, "tabellen")).sort()) for (const e of await elementeVon(bytes(`tabellen/${f}`))) {
     const { text, zweifelhafteTabellen: z } = bauen(e);
     if (z.length) gemeldet.push(f.replace(".pdf", ""));
-    for (const x of z) gruende.add(x.grund);
-    if (z.length && !(z.length === 1 && text.slice(z[0].start, z[0].ende).startsWith("Name\t") && text.slice(z[0].start, z[0].ende).includes("Ottokar Wiesengrund"))) gemeldet.push(`falsche Stelle in ${f}`);
+    for (const x of z) gruende.add(x.art);
+    const weiter = /ohneKopf|fortsetzung/.test(f);
+    if (z.some((x) => x.art !== (weiter ? "fortsetzung" : "kopf"))) gemeldet.push(`falscher Grund in ${f}`);
+    if (weiter && z.length) { if (z.length > 1 || z[0].start !== 0 || z[0].ende !== text.trimEnd().length) gemeldet.push(`falsche Stelle in ${f}`); }
+    else if (z.length && !(z.length === 1 && text.slice(z[0].start, z[0].ende).startsWith("Name\t") && text.slice(z[0].start, z[0].ende).includes("Ottokar Wiesengrund"))) gemeldet.push(`falsche Stelle in ${f}`);
   }
   g.pruefe("nur die Tabellen, die sich nicht trennen lassen", gemeldet.sort().join() === [...mitZweifel, "nurZweifel"].sort().join(), gemeldet.join());
-  g.pruefe("jeder Grund des Pakets ist übersetzt (Deutsch und Englisch), ohne Fachbegriffe", gruende.size > 0 && [...gruende].every((x) => GRUENDE[x]?.de && GRUENDE[x].en) && Object.values(GRUENDE).every((x) => !/tabulator|layout|getrennt|kopf/i.test(x.de)), [...gruende].join());
+  g.pruefe("jeder Grund des Pakets ist übersetzt (Deutsch und Englisch), ohne Fachbegriffe", gruende.size === 2 && [...gruende].every((x) => GRUENDE[x]?.de && GRUENDE[x].en) && Object.values(GRUENDE).every((x) => !/tabulator|layout|getrennt|kopf|block/i.test(x.de)), [...gruende].join());
   g.pruefe("unbekannter Grund: allgemeiner Satz", [grundText("etwas Neues"), grundText("constructor"), grundText("etwas Neues", "en")].every((x) => x.length > 20 && !x.includes("Neues")));
 
   g.abschnitt("Dateiname");

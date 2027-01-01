@@ -178,9 +178,11 @@ export function tabellenseiten() {
     wieLeerzeichen: tab(alle, "a3"), telefonRechts: tab(alle, "a4 rechts"),
     // Zwei solche Tabellen auf zwei Seiten, ohne Telefon: Die Erkennung findet darin nichts
     nurZweifel: `<p>Der Verlauf ist stabil.</p>${tab(OHNE_FUND, "a3")}<p style="break-before:page">Der Plan wird fortgeschrieben.</p>${tab(OHNE_FUND, "a3")}`,
+    // Tabelle über zwei Seiten, der Kopf steht nur auf der ersten
+    fortsetzung: `${tab([KOPF19, ...VOLL19])}<div style="break-before:page">${tab([VOLL19[0], ...LEER19, VOLL19[1]])}</div>`,
     // Name über zwei bzw. drei Zeilen einer Zelle: Edge schreibt die Zelle ganz, dann die nächste
     ...Object.fromEntries([2, 6, 12].map((a) => [`mehrzeilig${a}`, tab(MEHRZEILIG, `a${a} oben`)])),
-    mehrzeiligMittig: tab(MEHRZEILIG, "a6"), // Grenze: Die Nummern stehen auf halber Höhe zwischen Vor- und Nachname
+    mehrzeiligMittig: tab(MEHRZEILIG, "a6"), // Die Nummern stehen auf halber Höhe zwischen Vor- und Nachname
   };
 }
 const SEITENSTIL = `<style>body { font: 11pt Arial } td { padding: 1px 10pt 1px 0 } .eng td { padding-right: 6pt } table[class^=a] { border-collapse: collapse; font: inherit } ${[2, 3, 4, 6, 12].map((a) => `.a${a} td { padding: 1px ${a}pt 1px 0 }`).join(" ")} .zahlen td:nth-child(n+2):nth-child(-n+3) { text-align: right } .rechts td:nth-child(n+2) { text-align: right } .oben td { vertical-align: top } .gedreht { position: absolute; top: 700px; left: 60px; transform-origin: top left; transform: rotate(-90deg) }</style>`;

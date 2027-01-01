@@ -56,11 +56,15 @@ export const inhaltUngeprueft = (l: Luecke) => `${lueckenText([l])} – Inhalt w
 
 export const ZWEIFEL = "Nicht sicher gelesene Tabellen";
 export const ZWEIFEL_WARNUNG = "Diese Tabelle konnte nicht sicher gelesen werden. Angaben darin können fehlen, auch ganze Namen. Bitte selbst prüfen.";
-/** Gründe aus pdf-textaufbereitung in einfachen Worten. Die Seite gibt es nur auf Deutsch, das Englische liegt bereit. */
+/** Gründe aus pdf-textaufbereitung (nach ihrem Kurznamen) in einfachen Worten. Die Seite gibt es nur auf Deutsch, das Englische liegt bereit. */
 export const GRUENDE: Record<string, { de: string; en: string }> = {
-  "Kopf mit Spaltenbezeichnungen, Spalten nicht getrennt": {
+  kopf: {
     de: "Die Spalten stehen so dicht nebeneinander, dass nicht klar ist, wo eine aufhört und die nächste anfängt.",
     en: "The columns are so close together that it is unclear where one ends and the next begins.",
+  },
+  fortsetzung: {
+    de: "Die Tabelle beginnt oben auf der Seite ohne Spaltenüberschriften. Vermutlich geht hier eine Tabelle von der vorigen Seite weiter. Ohne Überschriften lässt sich nicht zuordnen, was die Werte bedeuten.",
+    en: "The table starts at the top of the page without column headings. It probably continues a table from the previous page. Without headings, it is unclear what the values mean.",
   },
 };
 const GRUND_UNBEKANNT = { de: "Der Aufbau der Tabelle war nicht eindeutig zu erkennen.", en: "The layout of the table could not be recognised clearly." };

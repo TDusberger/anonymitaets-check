@@ -87,7 +87,7 @@ export interface Zweifel {
   seite: number;
   /** Stelle im Text der Seite. */
   spanne: Spanne;
-  /** Grund im Wortlaut von pdf-textaufbereitung; die Übersetzung steht in texte.ts. */
+  /** Kurzname des Grunds aus pdf-textaufbereitung („kopf“, „fortsetzung“); der Text dazu steht in texte.ts. */
   grund: string;
 }
 

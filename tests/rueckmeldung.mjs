@@ -1,4 +1,4 @@
-// Fälle aus ERKENNUNG-RUECKMELDUNG.md (Nr. 18 und 19 stehen in kern.test.mjs) und Korrekturen am Paket (Nr. „v1.4.2“), Ergebnis mit personendaten-erkennung ab 1.6.1 (Kontext Medizin). Alle Angaben sind erfunden.
+// Fälle aus ERKENNUNG-RUECKMELDUNG.md (Nr. 18 und 19 stehen in kern.test.mjs) und Korrekturen am Paket (Nr. „v1.4.2“), Ergebnis mit personendaten-erkennung ab 1.6.1, unverändert mit 1.6.2 (Kontext Medizin). Alle Angaben sind erfunden.
 // Aufbau: [Nr., Text, erwartete Treffer als „TYP Wert“ oder „TYP Wert Sicherheit“ in der Reihenfolge des Textes]
 export const FAELLE = [
   [1, "Name\tPersonalnummer\tFallnummer\nKlara Birkenfeld\t77123\t4711882", ["PATIENT Klara Birkenfeld", "PERSONALNUMMER 77123", "FALLNUMMER 4711882"]],

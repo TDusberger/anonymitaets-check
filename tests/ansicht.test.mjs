@@ -2,6 +2,8 @@
 // Bildschirmfotos liegen danach unter tests/.tmp/ansicht.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { QUELLEN } from "personendaten-erkennung/quellen";
+import { QUELLEN_GELADEN } from "../src/wortlisten.ts";
 import { browserStarten, FIX, gruppe, kontrastMaengel, TMP } from "./hilfen.mjs";
 import { serverStarten } from "./vercel-server.mjs";
 
@@ -91,6 +93,7 @@ export async function ausfuehren() {
           ["pdf.js", "fflate", "Inter", "Outfit", "personendaten-erkennung", "Quellcode (MIT)", "Impressum", "Datenschutz"].every((x) => f.includes(x)));
         const beruf = p.locator("#lizenzen li", { hasText: "Berufsbezeichnungen" });
         g.pruefe("Lizenzen: Berufeliste mit Quelle Wikidata und CC0", /Wikidata.*Creative Commons Zero 1\.0/s.test(await beruf.textContent()) && await beruf.locator('a[href="https://creativecommons.org/publicdomain/zero/1.0/deed.de"]').count() === 1);
+        g.pruefe("Lizenzen: nur ausgelieferte Wortlisten, kein Fachlexikon", await p.locator("#lizenzen li").count() === 6 + QUELLEN_GELADEN.length && QUELLEN_GELADEN.length === QUELLEN.length - 2 && !/Wiktionary|Medizinisch-biologische/.test(f) && /OpenThesaurus/.test(f));
         await pruefen("lizenzen");
       }
       await p.close();

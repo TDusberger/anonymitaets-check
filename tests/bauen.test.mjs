@@ -35,8 +35,8 @@ export async function ausfuehren() {
     console.log(`  ${gleich ? "·" : "!"} Kopf-Modul ist ${gleich ? "auf dem Stand von" : "älter oder neuer als die Fassung in"} dusberger-com`);
   }
   const v = (n) => JSON.parse(readFileSync(join(PROJEKT, "package.json"), "utf8")).dependencies[n];
-  g.pruefe("pdfjs-dist und Erkennung fest eingebunden", v("pdfjs-dist") === "6.5.438" && v("personendaten-erkennung").endsWith("#v1.6.1"));
-  g.pruefe("Textaufbereitung fest eingebunden", v("pdf-textaufbereitung") === "github:TDusberger/pdf-textaufbereitung#v1.1.0");
+  g.pruefe("pdfjs-dist und Erkennung fest eingebunden", v("pdfjs-dist") === "6.5.438" && v("personendaten-erkennung").endsWith("#v1.6.2"));
+  g.pruefe("Textaufbereitung fest eingebunden", v("pdf-textaufbereitung") === "github:TDusberger/pdf-textaufbereitung#v1.1.1");
   // „npm install“ allein behält bei einem neuen Tag die alte Fassung; deshalb auch Sperrdatei und Installiertes prüfen
   const json = (...n) => JSON.parse(readFileSync(join(PROJEKT, ...n), "utf8"));
   const sperre = json("package-lock.json").packages;

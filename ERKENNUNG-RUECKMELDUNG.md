@@ -2,14 +2,15 @@
 
 Aufgefallen im Anonymitäts-Check. Alle Beispiele sind erfunden. `⇥` steht für einen Tabulator, `⏎` für einen Zeilenumbruch.
 
-**Stand v1.6.1 (01.01.2027):** Nr. 1 bis 34 sind bis auf Nr. 16 erledigt.
+**Stand v1.6.2 (01.01.2027):** Nr. 1 bis 34 sind bis auf Nr. 16 erledigt, Nr. 35 ist neu. Gegenüber v1.6.1 ändert sich auf allen Testdateien, den 73 Fällen und den 83 Sätzen kein Fund. Das Paket ist für dieses Werkzeug eingefroren. Die Einträge sind eine Sammlung ohne Erwartung auf Umsetzung und werden nach einem Pilot mit echten Dokumenten gesichtet.
 
 ## Offen
 
-Alle Beispiele liefen durch das Werkzeug, als .txt und .docx, in beiden Kontexten. Das Ergebnis war jeweils gleich, abgesehen von PATIENT und PERSON.
+Alle Beispiele liefen in beiden Kontexten durch das Werkzeug, Nr. 16 als .txt und .docx, Nr. 35 als .txt und CSV, mit „Bewohner“ auch als PDF. Das Ergebnis war jeweils gleich, abgesehen von PATIENT und PERSON.
 
-| Nr. | Text | Erwartet | Tatsächlich mit v1.6.1 |
+| Nr. | Text | Erwartet | Tatsächlich mit v1.6.2 |
 |---|---|---|---|
+| 35 | `Bewohner⇥Flur⇥Bett⇥Aktenzeichen⏎Klara Birkenfeld⇥3⇥12⇥4711882⏎Ottokar Wiesengrund⇥4⇥17⇥4711777`, ebenso mit `Klient`, `Mitarbeiter`, `Kunde`, `Teilnehmer` als erster Überschrift | beide Namen als Person, wie unter `Name` und `Patient` (dort sicher) | **Name geht unbemerkt durch:** „Ottokar Wiesengrund“ fehlt ganz, „Klara Birkenfeld“ ist unsicher. Die Nummern stimmen. |
 | 16 | `Frau Holle ist ein Märchen.` | kaum vermeidbar, nur zur Kenntnis | PATIENT „Holle“, im allgemeinen Kontext PERSON, wahrscheinlich |
 
 ## Erledigt mit v1.6.1

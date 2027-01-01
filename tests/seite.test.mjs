@@ -29,6 +29,7 @@ export async function ausfuehren() {
     g.abschnitt("Start");
     g.pruefe("nur Dateien vom eigenen Server, alle gefunden", anfragen.every((u) => u.startsWith(s.url)) && s.protokoll.every((x) => x.status === 200), s.protokoll.filter((x) => x.status !== 200).map((x) => x.pfad).join());
     g.pruefe("Berufeliste kommt vom eigenen Server, schon beim Start", anfragen.filter((u) => u.startsWith(`${s.url.replace(/\/$/, "")}/assets/berufe-wikidata-`)).length === 1);
+    g.pruefe("Fachlexikon wird nicht geladen", !anfragen.some((u) => /fachwoerter-wi(kidata|ktionary)/.test(u)) && anfragen.some((u) => /fachwoerter-bfarm-1/.test(u)));
     g.pruefe("zwei Worker laufen (Erkennung und pdf.js)", p.workers().length === 2 && p.workers().some((w) => /\/worker-/.test(w.url())) && p.workers().some((w) => /pdf\.worker/.test(w.url())));
     g.pruefe("Schriften Inter und Outfit", await p.evaluate(() => document.fonts.check('400 16px "Inter"') && document.fonts.check('300 30px "Outfit"')));
     g.pruefe("Dauerhinweis sichtbar", /keine Garantie.*übersehen.*Zimmer 3/s.test(await p.textContent(".grenzen")) && await p.isVisible(".grenzen"));
@@ -203,6 +204,16 @@ export async function ausfuehren() {
     await p.locator(".art--zweifel .sprung").nth(1).click();
     await p.waitForSelector(".zweifelmarke.aktiv");
     g.pruefe("Klick auf den zweiten Hinweis springt auf Seite 2", (await text("#blattStand")).includes("Seite 2 ") && await imBlick(".zweifelmarke.aktiv"), await text("#blattStand"));
+    await laden("tabellen/fortsetzung.pdf");
+    const weiter = p.locator(".art--zweifel .sprung");
+    g.pruefe("Tabelle geht ohne Überschriften auf Seite 2 weiter: eigener Grund, ganz oben", await weiter.count() === 1 && /Seite 2, Zeile 1 bis 7/.test(await weiter.innerText()) && /ohne Spaltenüberschriften.*von der vorigen Seite/s.test(await weiter.innerText()) && !/dicht nebeneinander/.test(await weiter.innerText()) && await p.locator("#liste > section").first().getAttribute("class") === "art art--zweifel", await p.locator("#liste > section").first().innerText());
+    await weiter.click();
+    await p.waitForSelector(".zweifelmarke.aktiv");
+    g.pruefe("Klick springt zur Fortsetzung auf Seite 2", (await text("#blattStand")).includes("Seite 2 ") && await imBlick(".zweifelmarke.aktiv"), await text("#blattStand"));
+    await laden("tabellen/mehrzeiligMittig.pdf");
+    await wert("Yasemin Oberreit").locator("button").first().click();
+    await p.waitForSelector(".pdfmarke.aktiv");
+    g.pruefe("Name neben mittigen Nummern: ein Fund, zwei Rechtecke", await p.locator(".pdfmarke.aktiv").count() === 2 && await wert("Yasemin").count() === 1, String(await p.locator(".pdfmarke.aktiv").count()));
     await laden("tabelle.pdf");
     g.pruefe("andere Dateien ohne Warnung", await p.locator(".art--zweifel").count() === 0 && await p.isHidden("#summeZweifel"));
     await laden("", datei("pw.txt", "Das Passwort ist Nordlicht"));

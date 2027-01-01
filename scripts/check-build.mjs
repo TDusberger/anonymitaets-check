@@ -6,11 +6,11 @@
 //  5) strenge CSP in vercel.json
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { QUELLEN } from "personendaten-erkennung/quellen";
 import { APPS } from "../src/gemeinsam/kopf/apps.ts";
 import { pruefsummePruefen } from "../src/gemeinsam/kopf/pruefsumme.mjs";
 import { QUELLCODE } from "../src/texte.ts";
 import { anzahlExporte } from "../src/workerMuster.ts";
+import { NICHT_GELADEN, QUELLEN_GELADEN } from "../src/wortlisten.ts";
 import { interneBegriffeZaehlen, quelltexteDurchsuchen } from "./interne-begriffe.mjs";
 
 const OUT = "dist";
@@ -59,10 +59,15 @@ const pdfWorker = dateien.filter((d) => /^assets\/pdf\.worker\.min-[\w-]+\.js$/.
 if (pdfWorker.length !== 1) fehler("pdf.js-Worker: genau eine eigene Datei erwartet");
 else if (text(pdfWorker[0]) !== readFileSync("node_modules/pdfjs-dist/build/pdf.worker.min.mjs", "utf8") || anzahlExporte(text(pdfWorker[0])) !== 1) fehler("pdf.js-Worker weicht vom Original ab");
 if (dateien.filter((d) => /^assets\/worker-[\w-]+\.js$/.test(d)).length !== 1) fehler("eigener Worker fehlt");
-// Jede Wortliste, die das Paket nachlädt, muss als eigene Datei ausgeliefert werden (und als Wortliste bekannt sein)
+// Jede Wortliste, die das Paket nachlädt, muss als eigene Datei ausgeliefert werden (und als Wortliste bekannt sein),
+// außer dem Fachlexikon, das die Erkennung nicht braucht: Es darf nicht in dist/ liegen
 const nachgeladen = [...readFileSync("node_modules/personendaten-erkennung/dist/stufe1/werkzeuge.js", "utf8").matchAll(/import\('\.\.\/woerterbuecher\/([\w-]+)\.js'\)/g)].map((m) => m[1]);
 if (nachgeladen.length < 9) fehler("nachgeladene Wortlisten des Pakets nicht gefunden");
-for (const n of nachgeladen) if (!dateien.some((d) => d.startsWith(`assets/${n}-`) && WORTLISTE.test(d))) fehler(`Wortliste fehlt oder ist unbekannt: ${n}`);
+for (const n of NICHT_GELADEN) {
+  if (!nachgeladen.includes(n)) fehler(`src/wortlisten.ts: ${n} gibt es im Paket nicht mehr`);
+  if (dateien.some((d) => d.startsWith(`assets/${n}-`))) fehler(`Wortliste wird unnötig ausgeliefert: ${n}`);
+}
+for (const n of nachgeladen.filter((n) => !NICHT_GELADEN.includes(n))) if (!dateien.some((d) => d.startsWith(`assets/${n}-`) && WORTLISTE.test(d))) fehler(`Wortliste fehlt oder ist unbekannt: ${n}`);
 const start = [...html.matchAll(/(?:src|href)="\/(assets\/[^"]+\.js)"/g)].map((m) => m[1]);
 if (!start.length) fehler("Startdatei fehlt");
 for (const d of start) if (/ladeWoerterbuecher|Mod 97/.test(text(d))) fehler(`${d}: Erkennung steckt in der Startdatei (soll nur im Worker laufen)`);
@@ -74,7 +79,7 @@ if ((html.match(/SIL OPEN FONT LICENSE Version 1\.1/g) ?? []).length !== 2) fehl
 if (/\{\{\w+\}\}/.test(html)) fehler("index.html: offener Platzhalter");
 const lizenzen = dateien.find((d) => /^assets\/lizenzen-[\w-]+\.js$/.test(d));
 if (!lizenzen) fehler("Lizenzen der Wortlisten fehlen");
-else for (const q of QUELLEN) for (const f of ["was", "quelle", "stand", "lizenz", "url", "lizenztext"]) if (q[f] && !text(lizenzen).includes(q[f])) fehler(`Lizenzen: „${f}“ zu „${q.was}“ fehlt`);
+else for (const q of QUELLEN_GELADEN) for (const f of ["was", "quelle", "stand", "lizenz", "url", "lizenztext"]) if (q[f] && !text(lizenzen).includes(q[f])) fehler(`Lizenzen: „${f}“ zu „${q.was}“ fehlt`);
 const paket = "node_modules/personendaten-erkennung";
 for (const [n, quelle] of [...readdirSync(`${paket}/lizenztexte`).map((d) => [d, `${paket}/lizenztexte/${d}`]), ["personendaten-erkennung-LICENSE.txt", `${paket}/LICENSE`]]) {
   if (!dateien.includes(`lizenztexte/${n}`) || !readFileSync(join(OUT, "lizenztexte", n)).equals(readFileSync(quelle))) fehler(`Lizenztext fehlt oder weicht ab: ${n}`);
